@@ -1,5 +1,6 @@
 # Local configuration and secrets
-config.bat
+# config.bat sengaja IKUT di-commit supaya tim punya contoh konfigurasi.
+# Jangan commit config.bat yang ROV_TOKEN-nya sudah diisi.
 .env
 .env.*
 !.env.example

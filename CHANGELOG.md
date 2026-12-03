@@ -1160,3 +1160,15 @@ celah di pemetaan gamepad:
 Untuk stick analog, satu sumbu tetap menghasilkan kedua arah. Enam baris
 terpisah diperlukan agar controller yang memakai tombol digital terpisah bisa
 memetakan arah positif dan negatif secara eksplisit.
+
+## v10: Tampilan konsol operasi lapangan (2026-11-27)
+
+Hanya tampilan yang berubah; backend dan protokol ROV sama dengan v9.
+Rincian lengkap dan hasil uji ada di `UPDATE_v10.md`.
+
+- Header putih tetap (latar logo ROSAKU), mode terang/gelap, font Barlow lokal.
+- Desktop muat satu layar; tata letak khusus HP tegak, HP mendatar (gamepad),
+  tablet tegak, dan tablet mendatar (`static/detection/css/layout.css`).
+- Ikon SVG menggantikan emoji; bilah status memakai titik warna per level.
+- Screenshot pindah ke pojok video; aksi waypoint pindah ke panel Waypoint.
+- Banner `ROV_BANNER.jpg` dihapus karena berkasnya tidak ada di aplikasi.

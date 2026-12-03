@@ -1,0 +1,393 @@
+/* ═══════════════════════════════════════════════════════════════════
+   layout.css v10: tata letak konsol.
+
+   Desktop (> 1100px): seluruh konsol muat dalam satu layar. Operator
+   tidak boleh menggulir halaman untuk mencari STOP atau telemetri saat
+   wahana bergerak. Video dan peta mengisi sisa tinggi; kalau layar
+   terlalu pendek, kolom menggulir di dalam dirinya sendiri, halaman
+   tetap diam.
+
+   Tablet/HP (<= 1100px): panel menumpuk dan halaman boleh digulir.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ─── Panel kendali: stick | tombol | stick | bar sumbu ─────────── */
+.pad-body {
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(150px, 0.55fr);
+}
+.axis-bars { margin: 0; gap: 12px; }
+
+/* ═══ Desktop: satu layar ═══════════════════════════════════════════ */
+@media (min-width: 1280px) {
+    body {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+
+    .app-header { padding: 6px 14px; }
+    .brand-logo { height: 38px; }
+    .theme-btn { min-height: 36px; }
+
+    .main-layout {
+        grid-template-columns: minmax(0, 1fr) 316px 400px;
+        gap: 10px;
+        padding: 10px;
+        min-height: 0;
+        align-items: stretch;
+    }
+
+    .left-col,
+    .controls-panel,
+    .gps-panel {
+        min-height: 0;
+        overflow-y: auto;
+        gap: 10px;
+    }
+
+    .statusbar { position: static; padding: 6px 14px; }
+
+    /* Panel lebih rapat: jarak dalam 12px, judul 17px tetap jelas di atas
+       teks 14px. */
+    .panel-card { padding: 10px 12px; }
+    .card-header { margin-bottom: 8px; padding-bottom: 6px; }
+    .section-header, .map-title, .tele-label, .wp-table-label, .pad-title { font-size: 17px; }
+    .map-title, .tele-label { margin-bottom: 8px; }
+    .ctl-label { margin: 2px 0 4px; }
+    .ctl-select { min-height: 36px; padding: 6px 10px; }
+    .sub-header { margin: 10px 0 2px; }
+    .cb-label { min-height: 28px; }
+    .toggle-list { margin: 4px 0 6px; }
+    .range-group { margin: 4px 0 8px; }
+    .perf-line { padding: 4px 0 0; }
+
+    /* ── Kiri: video mengisi sisa tinggi ── */
+    .left-col { display: flex; flex-direction: column; }
+    .video-panel { flex: 1 1 0; min-height: 220px; }
+    .video-panel img { width: 100%; height: 100%; object-fit: contain; }
+
+    .pad-panel { flex: none; padding: 10px 12px; }
+    .pad-head { margin-bottom: 10px; }
+    .estop-btn { min-height: 44px; }
+    .pad-body { gap: 14px; }
+    .stick-pad { width: 112px; height: 112px; }
+    .stick-pad.stick-vert { width: 70px; border-radius: 35px / 56px; }
+    .stick-knob { width: 40px; height: 40px; }
+    .stick-cap { margin-top: 6px; }
+    .pad-act-btn { min-height: 48px; gap: 1px; padding: 4px; }
+    .pa-icon { width: 18px; height: 18px; }
+    .pad-foot { margin-top: 10px; padding-top: 8px; gap: 6px 14px; }
+    .caps-note { padding: 5px 10px; }
+    .learn-box { margin-top: 8px; }
+    .learn-box summary { min-height: 36px; padding: 8px 0; }
+
+    /* ── Tengah ── */
+    .rov-control-group { flex-direction: row; gap: 6px; }
+    .rov-control-group button {
+        flex: 1 1 0;
+        min-width: 0;
+        justify-content: center;
+        padding: 6px 4px;
+        font-size: 13px;
+        gap: 5px;
+    }
+    .unlock-box { margin: 6px 0; padding: 6px 10px; }
+
+    /* ── Kanan: peta mengisi sisa tinggi ── */
+    /* min-height: auto, supaya kartu tidak pernah memotong koordinat;
+       kalau layar terlalu pendek, kolomnya yang menggulir. */
+    .map-card { flex: 1 1 auto; min-height: auto; gap: 8px; }
+    .map-card > * { flex: none; }
+    #map { flex: 1 1 0; height: auto; min-height: 140px; }
+    .map-btn-row button { min-height: 36px; }
+
+    .coord-cell, .tele-cell { padding: 5px 9px; }
+    .coord-val { font-size: 17px; }
+
+    .tele-card, .wp-card { flex: none; }
+    .tele-frame { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .tele-key { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tele-val { font-size: 16px; }
+
+    .wp-table-wrap { max-height: 132px; }
+}
+
+/* Laptop 1366–1440: kolom samping dipersempit supaya video dan pad
+   tetap punya ruang. */
+@media (min-width: 1280px) and (max-width: 1440px) {
+    .main-layout { grid-template-columns: minmax(0, 1fr) 296px 356px; }
+    .tele-val { font-size: 15px; }
+    .coord-val { font-size: 16px; }
+    .pad-body { grid-template-columns: auto minmax(0, 1fr) auto minmax(110px, 0.4fr); gap: 10px; }
+}
+
+/* ═══ Tombol screenshot menempel di pojok video ══════════════════════
+   Yang direkam adalah video, jadi tombolnya di atas video. Warna dikunci
+   putih-navy karena selalu berada di atas gambar gelap, di tema apa pun. */
+.video-panel { position: relative; }
+.video-shot {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: auto;
+    margin: 0;
+    min-height: 38px;
+    padding: 6px 12px;
+    background: #ffffff;
+    color: var(--logo-navy);
+    border: 1.5px solid var(--logo-navy);
+    font-size: 13px;
+}
+.video-shot:hover { background: #eef1f7; border-color: var(--logo-navy); }
+.video-shot:active { background: #dfe5ef; }
+
+/* Slider kedalaman HOP: label dan slider satu baris. */
+.range-inline {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+}
+.range-inline .ctl-label { margin: 0; gap: 8px; justify-content: flex-start; }
+
+/* ═══ Waypoint: judul dan aksinya satu baris ═══════════════════════ */
+.wp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.wp-head .wp-table-label { margin: 0; }
+.wp-actions { display: flex; gap: 6px; }
+.wp-actions button {
+    width: auto;
+    margin: 0;
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 13px;
+}
+
+/* Sakelar pemrosesan citra: 2 kolom, YOLO selebar panel. */
+.toggle-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 10px;
+}
+.toggle-grid .cb-yolo { grid-column: 1 / -1; }
+
+/* ═══ Layar sentuh & sempit: umum ═════════════════════════════════ */
+@media (max-width: 1279px) {
+    .pad-body { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .axis-bars { grid-column: 1 / -1; }
+    .wp-actions button { min-height: 44px; }
+    /* Bilah status tidak menempel: di layar sentuh ia menutupi stick. */
+    .statusbar { position: static; }
+}
+
+/* ═══ Tablet portrait (601–1100, tegak) ═════════════════════════════
+   Video + kendali selebar layar di atas, lalu pengaturan dan peta
+   berdampingan dua kolom supaya tidak perlu menggulir jauh. */
+@media (min-width: 601px) and (max-width: 1100px) and (orientation: portrait) {
+    .main-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+    }
+    .left-col { grid-column: 1 / -1; }
+    .pad-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pa-hint { font-size: 11px; }
+}
+
+/* ═══ Tablet landscape (900–1279, mendatar, tinggi > 540) ════════════
+   Dipegang dua tangan: video dan kendali menempel di kiri dan selalu
+   terlihat; pengaturan, peta, dan telemetri digulir di kolom kanan. */
+@media (min-width: 900px) and (max-width: 1279px) and (orientation: landscape) and (min-height: 541px) {
+    .app-header { padding: 6px 12px; }
+    .brand-logo { height: 36px; }
+    .banner { display: none; }
+
+    .main-layout {
+        grid-template-columns: minmax(0, 1fr) 330px;
+        gap: 10px;
+        padding: 10px;
+        align-items: start;
+    }
+    .left-col {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        position: sticky;
+        top: 10px;
+        max-height: calc(100dvh - 20px);
+        overflow-y: auto;
+        gap: 10px;
+    }
+    .controls-panel { grid-column: 2; grid-row: 1; gap: 10px; }
+    .gps-panel { grid-column: 2; grid-row: 2; gap: 10px; }
+
+    .video-panel { min-height: 0; aspect-ratio: 16 / 9; flex: none; }
+    .video-panel img { width: 100%; height: 100%; object-fit: contain; }
+
+    .pad-panel { padding: 10px 12px; }
+    .pad-head { margin-bottom: 10px; }
+    .pad-body { gap: 12px; }
+    .stick-pad { width: 112px; height: 112px; }
+    .stick-pad.stick-vert { width: 70px; border-radius: 35px / 56px; }
+    .stick-knob { width: 40px; height: 40px; }
+    .pad-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pad-act-btn { min-height: 50px; }
+
+    .panel-card { padding: 10px 12px; }
+    #map { height: 260px; }
+    .tele-frame { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wp-head { flex-wrap: wrap; }
+}
+
+/* ═══ HP landscape (mendatar, tinggi <= 540) ═════════════════════════
+   Tata letak gamepad: video memenuhi layar pertama, stick di pojok bawah
+   dalam jangkauan jempol, STOP di kanan atas. Kontrol di atas video
+   memakai warna tetap (putih/navy) karena selalu di atas gambar.
+   Pengaturan lain ada di bawah, digulir. */
+@media (max-width: 1100px) and (orientation: landscape) and (max-height: 540px) {
+    .app-header { padding: 4px 10px; }
+    .brand-logo { height: 28px; }
+    .banner { display: none; }
+    .theme-btn { min-height: 44px; padding: 0 12px; }
+    .theme-btn span {
+        position: absolute; width: 1px; height: 1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+    }
+
+    .main-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 8px;
+        padding: 8px;
+        align-items: start;
+    }
+    .left-col { grid-column: 1 / -1; position: relative; gap: 8px; }
+
+    /* Tinggi video = layar dikurangi header (53px) dan padding (16px). */
+    :root { --video-h: calc(100dvh - 69px); }
+    .video-panel {
+        aspect-ratio: auto;
+        height: var(--video-h);
+        min-height: 0;
+    }
+    .video-panel img { width: 100%; height: 100%; object-fit: contain; }
+    .video-shot { left: 10px; right: auto; min-height: 40px; }
+
+    .pad-panel { padding: 10px; }
+
+    /* Kepala panel: hanya heartbeat + STOP, di pojok kanan atas video. */
+    .pad-head {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 6;
+        margin: 0;
+        display: flex;
+        gap: 8px;
+    }
+    .pad-title,
+    .vec-readout { display: none; }
+    .move-heartbeat { min-width: 0; align-self: center; }
+    .move-heartbeat.idle { background: rgba(255, 255, 255, 0.9); color: #34445f; border-color: #ffffff; }
+    .estop-btn { min-height: 48px; min-width: 104px; }
+
+    .sim-banner {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 6;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    /* Badan pad menempel di dasar video. */
+    .pad-body {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        top: calc(var(--video-h) - 126px);
+        z-index: 5;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 10px;
+    }
+    .axis-bars,
+    .stick-cap { display: none; }
+
+    .stick-pad {
+        width: 116px;
+        height: 116px;
+        background:
+            linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.35)) center / 1px 100% no-repeat,
+            linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.35)) center / 100% 1px no-repeat,
+            rgba(4, 24, 78, 0.45);
+        border-color: rgba(255, 255, 255, 0.75);
+    }
+    .stick-pad.stick-vert {
+        width: 72px;
+        border-radius: 36px / 58px;
+        background:
+            linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.35)) center / 1px 100% no-repeat,
+            rgba(4, 24, 78, 0.45);
+    }
+    .stick-pad:active { border-color: #ffffff; }
+    .stick-knob { width: 42px; height: 42px; }
+    .stick-hint {
+        color: #ffffff;
+        background: rgba(4, 24, 78, 0.85);
+        padding: 0 2px;
+        border-radius: 2px;
+    }
+
+    /* Tombol aksi: satu baris di tengah bawah, hint keyboard disembunyikan
+       (tetap ada di tooltip mode lain; di HP tidak ada keyboard). */
+    .pad-actions {
+        grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+        gap: 4px;
+        align-self: end;
+    }
+    .pad-act-btn {
+        min-height: 46px;
+        padding: 3px 2px;
+        background: rgba(255, 255, 255, 0.9);
+        border-color: #ffffff;
+        color: #04184e;
+    }
+    .pad-act-btn:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; }
+    .pad-act-btn.on { background: #f5b700; border-color: #f5b700; color: #1f1700; }
+    .pad-act-btn.pending-pcap,
+    .pad-act-btn.pending-hardware {
+        background: rgba(255, 255, 255, 0.55);
+        border-color: rgba(255, 255, 255, 0.7);
+        color: #34445f;
+        opacity: 1;
+    }
+    .pad-act-btn.pending-pcap::after { display: none; }
+    .pa-hint { display: none; }
+    .pa-label { font-size: 10.5px; }
+    .pa-icon { width: 17px; height: 17px; }
+
+    .pad-foot { margin-top: 0; padding-top: 0; border-top: none; }
+}
+
+/* ═══ HP ═══════════════════════════════════════════════════════════ */
+@media (max-width: 620px) {
+    .pad-body {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas: "left right" "acts acts" "axis axis";
+    }
+    .stick-wrap:first-child { grid-area: auto; }
+    .stick-wrap:last-child  { grid-area: auto; }
+    .stick-wrap-l { grid-area: left; }
+    .stick-wrap-r { grid-area: right; }
+    .pad-actions  { grid-area: acts; }
+    .axis-bars    { grid-area: axis; grid-column: auto; }
+
+    .wp-head { flex-wrap: wrap; }
+    .wp-actions { width: 100%; }
+    .wp-actions button { flex: 1 1 0; }
+}

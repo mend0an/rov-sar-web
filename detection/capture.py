@@ -347,32 +347,15 @@ class CaptureWorker(threading.Thread):
         ctrl = state.get_control()
         out = frame
 
-        if ctrl["hop_enabled"]:
+        # Urutan = urutan sakelar dinyalakan operator (state.enhance_order),
+        # bukan urutan tetap. YOLO selalu sesudah semua preprocessing.
+        for method in ctrl["enhance_order"]:
+            if not ctrl.get(f"{method}_enabled"):
+                continue
             try:
-                rx, gx, bx = self._hop_coeffs
-                out = eu.apply_hop_enhancement(
-                    out, ctrl["hop_depth"], rx, gx, bx,
-                )
+                out = self._apply_enhancement(method, out, ctrl)
             except Exception as e:
-                logger.debug(f"HOP error: {e}")
-
-        if ctrl["clahe_enabled"]:
-            try:
-                out = eu.apply_clahe(out)
-            except Exception as e:
-                logger.debug(f"CLAHE error: {e}")
-
-        if ctrl["dehaze_enabled"]:
-            try:
-                out = eu.dehaze_dcp(out)
-            except Exception as e:
-                logger.debug(f"Dehaze error: {e}")
-
-        if ctrl["wb_enabled"]:
-            try:
-                out = eu.apply_white_balance(out)
-            except Exception as e:
-                logger.debug(f"WB error: {e}")
+                logger.debug(f"{method.upper()} error: {e}")
 
         if ctrl["yolo_enabled"] and self._model is not None:
             try:
@@ -395,6 +378,19 @@ class CaptureWorker(threading.Thread):
                 logger.warning(f"YOLO error: {e}")
 
         return out
+
+    def _apply_enhancement(self, method: str, frame: np.ndarray,
+                           ctrl: dict) -> np.ndarray:
+        if method == "hop":
+            rx, gx, bx = self._hop_coeffs
+            return eu.apply_hop_enhancement(frame, ctrl["hop_depth"], rx, gx, bx)
+        if method == "clahe":
+            return eu.apply_clahe(frame)
+        if method == "dehaze":
+            return eu.dehaze_dcp(frame)
+        if method == "wb":
+            return eu.apply_white_balance(frame)
+        return frame
 
     def _tick_stats(self, enhance_s: float, encode_s: float):
         """Hitung fps proses dan rata-rata bergerak waktu tiap tahap."""

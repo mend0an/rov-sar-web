@@ -19,6 +19,7 @@ let lastGpsPos = null;
 
 // ═══ Init ═══════════════════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', () => {
+    bindThemeToggle();
     initMap();
     bindControls();
     fetchInitialState();
@@ -33,9 +34,8 @@ function initMap() {
     if (typeof L === 'undefined') {
         console.error('Leaflet gagal dimuat — peta tidak tersedia');
         $('map').innerHTML =
-            '<div style="color:#aac5e8;text-align:center;padding:40px;font-family:Courier New,monospace;">' +
-            'Leaflet tidak tersedia<br>Peta dinonaktifkan' +
-            '</div>';
+            '<div class="map-fallback">Leaflet gagal dimuat, peta dinonaktifkan.<br>' +
+            'Posisi tetap tampil di koordinat di bawah.</div>';
         return;
     }
 
@@ -59,14 +59,14 @@ function initMap() {
             console.warn('Tile online tidak bisa diakses — mode offline (grid statis)');
             map.removeLayer(tileLayer);
             addOfflineGridOverlay();
-            setStatus('🛜 Offline — peta pakai grid statis lokal');
+            setStatus('🛜 Offline: peta pakai grid statis lokal');
         }
     });
 
     tileLayer.addTo(map);
 
     rovTrail = L.polyline([], {
-        color: '#44cc77',
+        color: '#1e8fd6',
         weight: 2,
         dashArray: '4, 4',
         opacity: 0.85,
@@ -126,15 +126,14 @@ function addOfflineGridOverlay() {
     const offlineLabel = L.control({ position: 'topright' });
     offlineLabel.onAdd = function () {
         const div = L.DomUtil.create('div');
-        div.innerHTML =
-            '<div style="background:rgba(28,46,69,0.85);color:#7aaae6;' +
-            'font-size:10px;padding:3px 8px;border-radius:3px;' +
-            'font-family:Courier New,monospace;border:1px solid rgba(100,160,255,0.3);">' +
-            'OFFLINE MODE — grid statis</div>';
+        div.className = 'map-offline-tag';
+        div.textContent = 'Offline: grid statis';
         return div;
     };
     offlineLabel.addTo(map);
 }
+
+let hasAutoCentered = false;
 
 function updateRovMarker(lat, lon, heading) {
     lastGpsPos = [lat, lon];
@@ -142,21 +141,18 @@ function updateRovMarker(lat, lon, heading) {
     if (!rovMarker) {
         const rovIcon = L.divIcon({
             className: 'rov-marker',
-            html: `
-                <div style="
-                    background:#00cfff;
-                    width:14px; height:14px;
-                    border-radius:50%;
-                    border:2px solid white;
-                    box-shadow:0 0 12px rgba(0,207,255,0.8);
-                "></div>
-            `,
-            iconSize: [18, 18],
-            iconAnchor: [9, 9],
+            html: '<div class="rov-dot"></div>',
+            iconSize: [16, 16],
+            iconAnchor: [8, 8],
         });
         rovMarker = L.marker([lat, lon], { icon: rovIcon }).addTo(map);
     } else {
         rovMarker.setLatLng([lat, lon]);
+    }
+
+    if (!hasAutoCentered) {
+        map.setView([lat, lon], 17);
+        hasAutoCentered = true;
     }
 
     trailPoints.push([lat, lon]);
@@ -166,18 +162,11 @@ function updateRovMarker(lat, lon, heading) {
 
 function addWaypointMarker(wp) {
     if (!map) return;
-    const color = wp.is_detect ? '#ff6600' : '#44cc77';
     const icon = L.divIcon({
         className: 'wp-marker',
-        html: `<div style="
-            background:${color};
-            width:10px; height:10px;
-            border-radius:50%;
-            border:2px solid white;
-            box-shadow:0 0 4px rgba(0,0,0,0.5);
-        "></div>`,
-        iconSize: [14, 14],
-        iconAnchor: [7, 7],
+        html: `<div class="wp-dot${wp.is_detect ? ' detect' : ''}"></div>`,
+        iconSize: [12, 12],
+        iconAnchor: [6, 6],
     });
     const marker = L.marker([wp.lat, wp.lon], { icon })
         .bindTooltip(wp.label, { permanent: false, direction: 'top' })
@@ -199,7 +188,7 @@ function connectWebSocket() {
 
     ws.onopen = () => setStatus('WebSocket terhubung');
     ws.onclose = () => {
-        setStatus('WebSocket terputus — reconnecting…');
+        setStatus('WebSocket terputus, reconnecting…');
         setTimeout(connectWebSocket, 2000);
     };
     ws.onerror = (e) => console.error('WebSocket error', e);
@@ -248,7 +237,7 @@ function handleTelemetryEvent(data) {
         updateRovStatus(data.payload.connected);
         if (data.payload.connected) {
             setStatus('✅ Telemetri ROV tersambung' +
-                      (data.payload.model ? ` — ${data.payload.model}` : ''));
+                      (data.payload.model ? `: ${data.payload.model}` : ''));
         } else {
             setStatus('⚠️ Telemetri ROV putus' +
                       (data.payload.error ? ` (${data.payload.error})` : ''));
@@ -274,14 +263,14 @@ function handleTelemetryEvent(data) {
         // lain yang penting.
     } else if (data.event === 'rov_deadman') {
         const v = data.payload.vector || {};
-        setStatus(`🛑 DEADMAN — gerak dinolkan server ` +
+        setStatus(`🛑 DEADMAN: gerak dinolkan server ` +
                   `(thro:${v.thro} lift:${v.lift} yaw:${v.yaw}, ` +
                   `diam ${data.payload.age_s}s)`);
     } else if (data.event === 'rov_estop') {
         if (data.payload.ok) {
             setStatus('🛑 STOP diterima ROV');
         } else {
-            setStatus('❌ STOP GAGAL — ' +
+            setStatus('❌ STOP GAGAL: ' +
                       (data.payload.error || 'perintah nol tidak terkonfirmasi'));
         }
     } else if (data.event === 'rov_prefs') {
@@ -289,6 +278,7 @@ function handleTelemetryEvent(data) {
         const el2 = $('ctrl-rov-auto-depth');
         if (el1) el1.checked = !!data.payload.use_heading;
         if (el2) el2.checked = !!data.payload.auto_depth;
+        updateHopDepthLock();
     } else if (data.event === 'gps_status') {
         // Watchdog dari backend — connected / stale / serial_error
         if (data.payload.connected === false) {
@@ -296,10 +286,14 @@ function handleTelemetryEvent(data) {
             if (data.payload.reason === 'stale') {
                 setStatus(`⚠️ GPS stale (${data.payload.age_s?.toFixed(0)}s)`);
             } else if (data.payload.reason === 'serial_error') {
-                setStatus(`❌ GPS serial error — reconnecting…`);
+                setStatus(`❌ GPS serial error, reconnecting…`);
             }
         } else {
-            updateGpsStatus(true);
+            const label = data.payload.port ? `${data.payload.port} @ ${data.payload.baud}bps` : undefined;
+            updateGpsStatus(true, label);
+            if (label) {
+                setStatus(`✅ GPS Terhubung ke ${label}`);
+            }
         }
     }
 }
@@ -320,6 +314,42 @@ function applyControlToUI(c, silent) {
     if (c.hop_depth !== undefined) {
         $('ctrl-hop-depth').value = c.hop_depth;
         $('hop-depth-label').textContent = c.hop_depth;
+    }
+    if (Array.isArray(c.enhance_order)) applyEnhanceOrder(c.enhance_order);
+    updateHopDepthLock();
+}
+
+// Urutan preprocessing = urutan sakelar dinyalakan (dihitung server).
+// Nomornya tampil di bunderan sakelar lewat CSS attr(data-order).
+const ENHANCE_TOGGLE_IDS = {
+    hop: 'ctrl-hop', clahe: 'ctrl-clahe', dehaze: 'ctrl-dehaze', wb: 'ctrl-wb',
+};
+function applyEnhanceOrder(order) {
+    Object.entries(ENHANCE_TOGGLE_IDS).forEach(([method, id]) => {
+        const el = $(id);
+        if (!el) return;
+        const i = order.indexOf(method);
+        if (i >= 0) el.dataset.order = String(i + 1);
+        else delete el.dataset.order;
+    });
+}
+
+// Slider kedalaman HOP hanya bisa digeser kalau HOP menyala DAN
+// kedalaman tidak sedang diatur telemetri ROV.
+function updateHopDepthLock() {
+    const slider = $('ctrl-hop-depth');
+    if (!slider) return;
+    const hopOn = $('ctrl-hop').checked;
+    const auto = $('ctrl-rov-auto-depth');
+    const followRov = !!(auto && auto.checked);
+    const locked = !hopOn || followRov;
+    slider.disabled = locked;
+    const group = slider.closest('.range-group');
+    if (group) {
+        group.classList.toggle('is-locked', locked);
+        group.title = !hopOn ? 'Nyalakan HOP untuk mengatur kedalaman'
+                    : followRov ? 'Kedalaman mengikuti ROV. Matikan "Kedalaman HOP ikut ROV" untuk mengatur manual'
+                    : '';
     }
 }
 
@@ -342,12 +372,12 @@ const TELE_FORMAT = {
 
 function fnum(v, digits) {
     const n = parseFloat(v);
-    return Number.isFinite(n) ? n.toFixed(digits) : '—';
+    return Number.isFinite(n) ? n.toFixed(digits) : '–';
 }
 
 function fmtRuntime(v) {
     const s = parseInt(v, 10);
-    if (!Number.isFinite(s)) return '—';
+    if (!Number.isFinite(s)) return '–';
     const m = Math.floor(s / 60);
     return `${m}m ${String(s % 60).padStart(2, '0')}s`;
 }
@@ -402,9 +432,9 @@ function syncToggle(id, raw) {
 function clearRovTelemetry() {
     Object.keys(TELE_FORMAT).forEach(k => {
         const el = $('tele-' + k);
-        if (el) el.textContent = '—';
+        if (el) el.textContent = '–';
     });
-    $('depth-val').textContent = '—';
+    $('depth-val').textContent = '–';
     const f = $('tele-frame');
     if (f) f.classList.add('stale');
 }
@@ -488,6 +518,66 @@ let cameraSources = [];
 
 const REFRESH_VALUE = '__refresh__';
 
+let gpsPorts = [];
+
+async function loadGpsPorts() {
+    const sel = $('gps-port-select');
+    if (!sel) return;
+    
+    sel.innerHTML = '<option value="">memuat…</option>';
+    sel.disabled = true;
+
+    try {
+        const r = await fetch('/api/gps/ports');
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error || 'gagal');
+        gpsPorts = j.ports || [];
+    } catch (e) {
+        sel.innerHTML = `<option value="">(gagal memuat port)</option>`;
+        sel.disabled = false;
+        return;
+    }
+
+    sel.innerHTML = '';
+    
+    // Opsi AUTO
+    const optAuto = document.createElement('option');
+    optAuto.value = 'AUTO';
+    optAuto.textContent = 'AUTO (Deteksi Otomatis)';
+    sel.appendChild(optAuto);
+    
+    // Opsi DUMMY
+    const optDummy = document.createElement('option');
+    optDummy.value = 'DUMMY';
+    optDummy.textContent = 'DUMMY (Simulasi)';
+    sel.appendChild(optDummy);
+
+    gpsPorts.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.port;
+        opt.textContent = `${p.port} - ${p.desc}`;
+        sel.appendChild(opt);
+    });
+
+    sel.disabled = false;
+}
+
+async function changeGpsPort(port) {
+    const sel = $('gps-port-select');
+    sel.disabled = true;
+    setStatus(`↻ Mengganti port GPS ke ${port}…`);
+    try {
+        const j = await postJSON('/api/gps/port', { port: port });
+        if (!j || !j.ok) {
+            setStatus('❌ ' + ((j && j.error) || 'gagal ganti port GPS'));
+        } else {
+            setStatus(`✅ Port GPS diubah ke ${port}`);
+        }
+    } finally {
+        sel.disabled = false;
+    }
+}
+
 async function loadCameraSources(refresh) {
     const sel = $('camera-select');
     if (refresh) {
@@ -514,7 +604,7 @@ async function loadCameraSources(refresh) {
                                       : '(gagal mendeteksi sumber)'}</option>` +
             `<option value="${REFRESH_VALUE}">↻ Coba deteksi ulang</option>`;
         sel.disabled = false;
-        setStatus(habis ? '⚠️ Deteksi kamera timeout — coba deteksi ulang'
+        setStatus(habis ? '⚠️ Deteksi kamera timeout, coba deteksi ulang'
                         : '❌ Gagal mendeteksi sumber kamera');
         return;
     } finally {
@@ -566,7 +656,7 @@ async function changeCameraSource(idx) {
 function updatePerfLine(cap) {
     const el = $('perf-line');
     if (!el) return;
-    if (!cap) { el.textContent = '—'; return; }
+    if (!cap) { el.textContent = '–'; return; }
 
     // Device ditampilkan menonjol: inilah jawaban "pakai CUDA atau tidak"
     // yang sebelumnya cuma bisa ditebak lewat nvidia-smi.
@@ -592,17 +682,30 @@ function updatePerfLine(cap) {
     }
 }
 
-function updateGpsStatus(connected, sourceLabel) {
+function updateGpsStatus(connected, sourceLabel, text) {
     const el = $('gps-conn-status');
+    const defaultText = connected ? 'GPS aktif' : 'Menunggu fix';
+    el.textContent = '● ' + (text || defaultText);
     if (connected) {
-        el.textContent = '● GPS aktif';
         el.className = 'status-line active';
     } else {
-        el.textContent = '● Menunggu fix';
         el.className = 'status-line inactive';
     }
     if (sourceLabel !== undefined) {
-        $('gps-source').textContent = sourceLabel;
+        const sel = $('gps-port-select');
+        if (sel) {
+            // Coba set value dari select box jika ada opsi yang cocok
+            let optionExists = false;
+            for (let i = 0; i < sel.options.length; i++) {
+                if (sel.options[i].value === sourceLabel) {
+                    optionExists = true;
+                    break;
+                }
+            }
+            if (optionExists) {
+                sel.value = sourceLabel;
+            }
+        }
     }
 }
 
@@ -618,8 +721,15 @@ async function refreshStatus() {
         updateCaptureStatus(streaming);
         updatePerfLine(s.capture);
         // GPS sehat kalau update terakhir < 10 detik
-        const gpsActive = s.gps.connected && (Date.now()/1000 - s.gps.last_update) < 10;
-        updateGpsStatus(gpsActive);
+        const hasRecentFix = (Date.now()/1000 - s.gps.last_update) < 10;
+        
+        let gpsStateText;
+        if (s.gps.connected) {
+            gpsStateText = hasRecentFix ? 'GPS aktif' : 'Menunggu Fix Satelit';
+            updateGpsStatus(hasRecentFix, undefined, gpsStateText);
+        } else {
+            updateGpsStatus(false, undefined, 'Terputus');
+        }
         // ROV: heartbeat menangkap kasus telemetri berhenti tanpa event
         // rov_status (misal worker mati), yang tidak akan terdeteksi kalau
         // hanya mengandalkan broadcast.
@@ -650,6 +760,7 @@ function bindControls() {
     Object.entries(ctrlMap).forEach(([elId, field]) => {
         $(elId).addEventListener('change', (e) => {
             postControl({ [field]: e.target.checked });
+            if (elId === 'ctrl-hop') updateHopDepthLock();
         });
     });
 
@@ -704,12 +815,22 @@ function bindControls() {
         changeCameraSource(parseInt(e.target.value, 10));
     });
 
+    // ── Pilih port GPS
+    const gpsPortSelect = $('gps-port-select');
+    if (gpsPortSelect) {
+        gpsPortSelect.addEventListener('change', (e) => {
+            if (e.target.value === '') return;
+            changeGpsPort(e.target.value);
+        });
+    }
+
     // ── Preferensi ROV (bukan perintah ke wahana, tidak perlu unlock)
     $('ctrl-rov-heading').addEventListener('change', (e) => {
         postJSON('/api/rov/prefs', { use_heading: e.target.checked });
     });
     $('ctrl-rov-auto-depth').addEventListener('change', (e) => {
         postJSON('/api/rov/prefs', { auto_depth: e.target.checked });
+        updateHopDepthLock();
         if (e.target.checked) {
             setStatus('Depth HOP mengikuti kedalaman ROV (clamp 1–7 m)');
         }
@@ -784,11 +905,17 @@ async function postJSON(url, payload) {
 
 async function postControl(payload) {
     try {
-        await fetch('/api/control', {
+        const r = await fetch('/api/control', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
+        // Terapkan jawaban server langsung, supaya nomor urutan muncul
+        // walau WebSocket sedang putus (broadcast tidak sampai).
+        if (r.ok) {
+            const j = await r.json();
+            if (j && j.control) applyControlToUI(j.control, true);
+        }
     } catch (e) {
         console.error('Control update failed', e);
     }
@@ -818,8 +945,9 @@ async function fetchInitialState() {
         updateCaptureStatus(streaming0);
         updatePerfLine(s.capture);
         await loadCameraSources();
+        await loadGpsPorts();
         const gpsActive = s.gps.connected && (Date.now()/1000 - s.gps.last_update) < 10;
-        updateGpsStatus(gpsActive, s.config.gps_label);
+        updateGpsStatus(gpsActive, s.config.gps_port);
 
         // Populate existing waypoints (history)
         s.waypoints.forEach(wp => {
@@ -850,13 +978,15 @@ async function fetchInitialState() {
         if (s.config.rov_enabled) {
             $('rov-source').textContent = s.config.rov_label;
         } else if (rov.fresh) {
-            $('rov-source').textContent = 'Mode uji — telemetri simulasi';
+            $('rov-source').textContent = 'Mode uji: telemetri simulasi';
         } else {
             $('rov-source').textContent =
-                'Nonaktif — set ROV_TELEMETRY_ENABLED=1';
+                'Nonaktif: set ROV_TELEMETRY_ENABLED=1';
         }
         $('ctrl-rov-heading').checked    = rov.use_heading !== false;
         $('ctrl-rov-auto-depth').checked = rov.auto_depth  !== false;
+        applyEnhanceOrder(s.control.enhance_order || []);
+        updateHopDepthLock();
         applyUnlockToUI(rov.unlocked);
         // Mode simulasi ikut disinkronkan dari state awal. Tanpa ini,
         // halaman yang di-refresh (atau browser kedua yang baru dibuka)
@@ -882,6 +1012,47 @@ async function fetchInitialState() {
 }
 
 // ═══ Helpers ═════════════════════════════════════════════════════════
+// Pesan lama memakai emoji di depan sebagai penanda jenis. Di v10 jenisnya
+// dibaca dari penanda itu lalu ditampilkan sebagai warna titik status;
+// emojinya sendiri dibuang supaya bilah status tetap satu gaya.
+const STATUS_LEVELS = [
+    [/^(❌)/u, 'err'],
+    [/^(⚠|🛑|🛜)/u, 'warn'],
+    [/^(✅|✓)/u, 'ok'],
+];
+const STATUS_GLYPHS = /^[\p{Extended_Pictographic}←-⇿⌀-⏿☀-➿️\s]+/u;
+
 function setStatus(msg) {
-    $('status-msg').textContent = 'Status: ' + msg;
+    msg = String(msg);
+    let level = 'info';
+    for (const [re, lv] of STATUS_LEVELS) {
+        if (re.test(msg)) { level = lv; break; }
+    }
+    const bar = $('status-msg');
+    const text = $('status-text');
+    if (!bar || !text) return;
+    bar.dataset.level = level;
+    text.textContent = msg.replace(STATUS_GLYPHS, '') || msg;
+    text.title = text.textContent;
+}
+
+// ═══ Tema terang / gelap ═══════════════════════════════════════════════
+function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    const btn = $('btn-theme');
+    const lbl = $('theme-label');
+    if (btn) btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+    if (lbl) lbl.textContent = theme === 'dark' ? 'Mode terang' : 'Mode gelap';
+}
+
+function bindThemeToggle() {
+    const btn = $('btn-theme');
+    if (!btn) return;
+    applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
+    btn.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark'
+            ? 'light' : 'dark';
+        applyTheme(next);
+        try { localStorage.setItem('rosaku-theme', next); } catch (e) { /* mode privat */ }
+    });
 }

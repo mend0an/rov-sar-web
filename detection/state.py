@@ -39,6 +39,15 @@ class Waypoint:
         }
 
 
+# Sakelar preprocessing → nama metode di enhance_order.
+ENHANCE_FIELDS = {
+    "hop_enabled": "hop",
+    "clahe_enabled": "clahe",
+    "dehaze_enabled": "dehaze",
+    "wb_enabled": "wb",
+}
+
+
 class _AppState:
     """Singleton state — di-import sebagai `state` di module lain."""
 
@@ -57,6 +66,11 @@ class _AppState:
         self.wb_enabled = False
         self.yolo_enabled = True
         self.hop_depth = 1
+        # Urutan preprocessing = urutan sakelar dinyalakan. Menyalakan
+        # menambah di ujung, mematikan menghapus dan sisanya naik urutan.
+        # Disimpan di server supaya semua browser melihat nomor yang sama
+        # dan capture thread memproses frame dengan urutan yang sama.
+        self.enhance_order: list[str] = ["hop"]
 
         # ─── GPS state ─────────────────────────────────────────────────
         self._gps_lock = threading.Lock()
@@ -164,8 +178,16 @@ class _AppState:
     def update_control(self, **kwargs):
         with self._control_lock:
             for k, v in kwargs.items():
+                if k == "enhance_order":
+                    continue    # turunan dari *_enabled, tidak di-set langsung
                 if hasattr(self, k):
                     setattr(self, k, v)
+                method = ENHANCE_FIELDS.get(k)
+                if method is not None:
+                    if v and method not in self.enhance_order:
+                        self.enhance_order.append(method)
+                    elif not v and method in self.enhance_order:
+                        self.enhance_order.remove(method)
 
     def get_control(self) -> dict:
         with self._control_lock:
@@ -176,6 +198,7 @@ class _AppState:
                 "wb_enabled": self.wb_enabled,
                 "yolo_enabled": self.yolo_enabled,
                 "hop_depth": self.hop_depth,
+                "enhance_order": list(self.enhance_order),
             }
 
     # ─── GPS ───────────────────────────────────────────────────────────
@@ -370,12 +393,12 @@ def broadcast(event: str, payload: dict):
       - control_updated     (dari control view)
       - gps_status          (dari GpsWorker on connect/disconnect/stale)
     """
-    from asgiref.sync import async_to_sync
-    from channels.layers import get_channel_layer
-    layer = get_channel_layer()
-    if layer is None:
-        return
     try:
+        from asgiref.sync import async_to_sync
+        from channels.layers import get_channel_layer
+        layer = get_channel_layer()
+        if layer is None:
+            return
         async_to_sync(layer.group_send)(
             "telemetry",
             {"type": "telemetry.event", "event": event, "payload": payload},

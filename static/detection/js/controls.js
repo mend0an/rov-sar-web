@@ -272,14 +272,14 @@
             });
             const j = await r.json();
             if (!r.ok || !j.ok) {
-                status('❌ STOP GAGAL — ' +
+                status('❌ STOP GAGAL: ' +
                        (j.error || 'perintah nol tidak terkonfirmasi'));
                 return false;
             }
-            status('🛑 STOP — semua sumbu dinolkan');
+            status('🛑 STOP: semua sumbu dinolkan');
             return true;
         } catch (e) {
-            status('❌ STOP gagal terkirim — putuskan daya kalau perlu');
+            status('❌ STOP gagal terkirim, putuskan daya kalau perlu');
             return false;
         }
     }
@@ -500,7 +500,7 @@
         loadProfile(padId);
         const std = gp.mapping === 'standard';
         status(`🎮 Gamepad: ${gp.id}` +
-               (std ? '' : ' — pemetaan non-standar, verifikasi tombolnya'));
+               (std ? '' : ': pemetaan non-standar, verifikasi tombolnya'));
         paintPadStatus(gp.id, std);
         renderLearnTable();
     }
@@ -634,7 +634,7 @@
             const trig = padRest.map((v, i) => (Math.abs(v) > 0.5 ? i : null))
                                 .filter((x) => x !== null);
             el.textContent = `${standard ? 'standar · ' : ''}sumbu stick: ` +
-                             `${sticks.join(', ') || '—'}` +
+                             `${sticks.join(', ') || '–'}` +
                              (trig.length ? ` · trigger: ${trig.join(', ')}` : '');
         }
     }
@@ -821,7 +821,7 @@
                     : act;
         if (!capEnabled(capId)) {
             const c = caps && caps.capabilities.find((x) => x.id === capId);
-            status('⚠ ' + (c ? c.label : act) + ' belum aktif — menunggu PCAP');
+            status('⚠ ' + (c ? c.label : act) + ' belum aktif, menunggu PCAP');
             return;
         }
 
@@ -901,7 +901,7 @@
             warn.className = 'learn-warn';
             warn.textContent = padApiBlocked
                 ? '⚠ Browser menolak akses gamepad. Halaman ini bukan secure ' +
-                  'context — buka lewat http://localhost di laptop, atau ' +
+                  'context: buka lewat http://localhost di laptop, atau ' +
                   'pakai Chrome kalau mengakses dari tablet via alamat LAN.'
                 : '⚠ Belum ada gamepad terdeteksi. Nyalakan pad, lalu tekan ' +
                   'satu tombol apa saja supaya browser mengenalinya.';
@@ -915,7 +915,7 @@
             row.innerHTML =
                 `<span class="lr-label">${label}</span>` +
                 `<span class="lr-slot${rev[act] ? '' : ' unset'}">` +
-                `${waiting ? 'tekan…' : (rev[act] || '—')}</span>`;
+                `${waiting ? 'tekan…' : (rev[act] || '–')}</span>`;
             const b = document.createElement('button');
             b.className = 'lr-btn' + (waiting ? ' waiting' : '');
             b.textContent = waiting ? 'batal' : 'petakan';
@@ -962,7 +962,7 @@
             const m = j.profile && j.profile.mapping;
             const n = m ? Object.keys(m).length : 0;
             customMap = n ? m : null;
-            if (n) status('🎮 Profil tersimpan dimuat — ' + n + ' binding');
+            if (n) status('🎮 Profil tersimpan dimuat: ' + n + ' binding');
             renderLearnTable();
         } catch (e) { /* profil opsional; bawaan tetap jalan */ }
     }
@@ -1010,7 +1010,7 @@
             // pasang itu kembali ke checkbox agar UI tidak berbohong.
             applySim(j.sim);
             if (!r.ok || !j.ok) {
-                status('❌ Mode simulasi tidak diubah — ' +
+                status('❌ Mode simulasi tidak diubah: ' +
                        (j.error || 'STOP ROV gagal'));
                 return false;
             }
@@ -1036,8 +1036,8 @@
         // sampai peringatan yang sungguhan pun tidak terbaca lagi.
         if (changed) {
             status(simMode
-                ? '🧪 MODE SIMULASI — perintah tidak dikirim ke wahana'
-                : '⚠ Mode nyata — perintah SUNGGUHAN ke wahana');
+                ? '🧪 MODE SIMULASI: perintah tidak dikirim ke wahana'
+                : '⚠ Mode nyata: perintah SUNGGUHAN ke wahana');
         }
     }
 
@@ -1089,15 +1089,16 @@
         wrap.innerHTML = '';
 
         const layout = [
-            { id: 'light',   act: 'light',     icon: '💡', hint: 'RB / L' },
-            { id: 'holdd',   act: 'holdd',     icon: '⚓', hint: 'L3 / H' },
-            { id: 'holdy',   act: 'holdy',     icon: '🧭', hint: 'R3 / J' },
-            { id: 'gear',    act: 'gear_down', icon: '🐢', hint: 'X / ←', label: 'Gear −' },
-            { id: 'gear',    act: 'gear_up',   icon: '🐇', hint: 'Y / →', label: 'Gear +' },
-            { id: 'tilt',    act: 'tilt_up',   icon: '⬆', hint: 'D↑ / R', label: 'Tilt +' },
-            { id: 'tilt',    act: 'tilt_down', icon: '⬇', hint: 'D↓ / F', label: 'Tilt −' },
-            { id: 'posture', act: 'posture',   icon: '⚖', hint: 'D← / G' },
-            { id: 'lateral', act: null,        icon: '↔', hint: '—' },
+            // icon = id <symbol> di sprite SVG dashboard.html
+            { id: 'light',   act: 'light',     icon: 'i-light',   hint: 'RB / L' },
+            { id: 'holdd',   act: 'holdd',     icon: 'i-anchor',  hint: 'L3 / H' },
+            { id: 'holdy',   act: 'holdy',     icon: 'i-compass', hint: 'R3 / J' },
+            { id: 'gear',    act: 'gear_down', icon: 'i-minus',   hint: 'X / ←', label: 'Gear −' },
+            { id: 'gear',    act: 'gear_up',   icon: 'i-plus',    hint: 'Y / →', label: 'Gear +' },
+            { id: 'tilt',    act: 'tilt_up',   icon: 'i-up',      hint: 'D↑ / R', label: 'Tilt +' },
+            { id: 'tilt',    act: 'tilt_down', icon: 'i-down',    hint: 'D↓ / F', label: 'Tilt −' },
+            { id: 'posture', act: 'posture',   icon: 'i-level',   hint: 'D← / G' },
+            { id: 'lateral', act: null,        icon: 'i-lateral', hint: 'belum ada' },
         ];
 
         for (const item of layout) {
@@ -1106,7 +1107,7 @@
             const btn = document.createElement('button');
             btn.className = 'pad-act-btn';
             btn.innerHTML =
-                `<span class="pa-icon">${item.icon}</span>` +
+                `<svg class="pa-icon" aria-hidden="true"><use href="#${item.icon}"/></svg>` +
                 `<span class="pa-label">${item.label || cap.label}</span>` +
                 `<span class="pa-hint">${item.hint}</span>`;
             if (!cap.enabled || !item.act) {
@@ -1222,7 +1223,7 @@
         const cal = $('btn-pad-calib');
         if (cal) cal.addEventListener('click', () => {
             calibratePad();
-            status('🎯 Kalibrasi netral — pastikan tangan lepas dari stick');
+            status('🎯 Kalibrasi netral: pastikan tangan lepas dari stick');
         });
 
         const stop = $('btn-estop');

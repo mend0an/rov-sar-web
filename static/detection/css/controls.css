@@ -1,58 +1,42 @@
 /* ═══════════════════════════════════════════════════════════════════
-   controls.css — Panel kendali wahana.
+   controls.css v10: panel kendali wahana.
 
-   Prinsip tampilan di sini berbeda dari sisa dashboard: ini satu-satunya
-   bagian yang benar-benar menggerakkan perangkat keras, jadi statusnya
-   harus terbaca sekilas dari jarak satu lengan, di bawah matahari, oleh
-   orang yang sedang tidak tenang.
-
-   Karena itu: kontras tinggi, target sentuh besar (≥ 44 px), dan tidak ada
-   animasi yang menunda umpan balik.
+   Prinsip keselamatan tetap utama:
+   - Kontras tinggi di bawah sinar matahari / lapangan
+   - Target sentuh besar (>= 44 px)
+   - Tombol STOP selalu terang penuh & bisa diklik walau panel terkunci
+   - Tidak ada opacity/filter pada .pad-panel.locked induk
+   - Kuning = sedang aktif (sama dengan sakelar di panel pengaturan)
    ═══════════════════════════════════════════════════════════════════ */
 
 .left-col {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
     min-width: 0;
 }
 
 .pad-panel {
-    border: 2px solid #333;
-    background: #ececec;
-    padding: 8px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    padding: 14px;
     user-select: none;
     -webkit-user-select: none;
     touch-action: none;          /* cegah halaman ikut ter-scroll saat menggeser stick */
 }
 
 /* Terkunci: yang dikunci hanya KENDALI GERAK, bukan seluruh panel.
-   Konfigurasi controller (kalibrasi, deadzone, mode simulasi, pemetaan
-   kustom) tidak menggerakkan wahana, jadi tidak ada alasan menguncinya —
-   dan menguncinya justru membuat operator tidak bisa menyiapkan pad
-   sebelum menyentuh air.
+   CATATAN PENTING: jangan taruh opacity/filter di .pad-panel.locked agar
+   tombol STOP, pad-foot, dan learn-box tetap terang penuh. */
+.pad-panel.locked { pointer-events: none; }
 
-   CATATAN PENTING soal peredupan: `opacity` dan `filter` di elemen INDUK
-   membentuk satu grup rendering; anak tidak bisa keluar darinya dengan
-   `opacity:1` / `filter:none`. Karena itu peredupan diletakkan di anak
-   yang memang harus redup, bukan di `.pad-panel`. Sebelum beta8.1,
-   tombol STOP ikut redup 42% + grayscale walau ada aturan yang mencoba
-   membatalkannya — aturan itu tidak pernah bekerja. */
-.pad-panel.locked {
-    pointer-events: none;
-}
-
-/* Hanya area gerak yang meredup. */
 .pad-panel.locked .axis-bars,
 .pad-panel.locked .pad-body {
-    opacity: 0.42;
-    filter: grayscale(0.6);
+    opacity: 0.4;
+    filter: grayscale(0.7);
 }
 
-/* Terang penuh dan bisa diklik walau terkunci:
-   STOP (keselamatan) + kaki panel & kotak pemetaan (konfigurasi).
-   Gerbang gerak yang sesungguhnya ada di JS (`if (!unlocked) return`),
-   bukan di CSS, jadi membuka klik di sini tidak membuka jalur perintah. */
 .pad-panel.locked .estop-btn,
 .pad-panel.locked .pad-foot,
 .pad-panel.locked .learn-box {
@@ -63,100 +47,120 @@
 .pad-head {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
+    gap: 10px;
+    margin-bottom: 12px;
 }
-.pad-title { font-weight: bold; font-size: 13px; }
+.pad-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
 
 .vec-readout {
     flex: 1;
-    font-family: 'Courier New', monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
-    letter-spacing: 0.5px;
-    color: #555;
-    background: #fff;
-    border: 1px solid #bbb;
-    padding: 3px 6px;
+    color: var(--text-secondary);
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
     white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
-/* Vektor bukan nol = wahana SEDANG bergerak. Ini keadaan yang tidak boleh
-   luput dari perhatian, jadi warnanya berubah, bukan sekadar angkanya. */
 .vec-readout.moving {
-    background: #fff4d6;
-    border-color: #c8942a;
-    color: #7a4b00;
-    font-weight: bold;
+    background: var(--signal);
+    border-color: var(--signal-line);
+    color: var(--signal-ink);
+    font-weight: 700;
 }
 
 .move-heartbeat {
     flex: 0 0 auto;
-    min-width: 66px;
-    padding: 4px 6px;
-    border: 1px solid #999;
-    border-radius: 3px;
-    background: #fff;
-    color: #555;
-    font-family: 'Courier New', monospace;
-    font-size: 10px;
-    font-weight: bold;
+    min-width: 92px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-inset);
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 700;
     text-align: center;
     white-space: nowrap;
 }
-.move-heartbeat.idle { background: #eee; color: #666; }
-.move-heartbeat.waiting { background: #fff4d6; color: #7a4b00; border-color: #c8942a; }
-.move-heartbeat.ok { background: #e4f5e4; color: #176b17; border-color: #5c9e5c; }
-.move-heartbeat.error { background: #ffe5e5; color: #a01818; border-color: #c85a5a; }
+.move-heartbeat.idle    { color: var(--text-muted); }
+.move-heartbeat.waiting { background: var(--warning-soft); color: var(--warning); border-color: var(--warning); }
+.move-heartbeat.ok      { background: var(--success-soft); color: var(--success); border-color: var(--success); }
+.move-heartbeat.error   { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
 
-/* STOP: merah, besar, dan selalu di tempat yang sama. Tidak pernah
-   dipindah, tidak pernah disembunyikan, tidak pernah ikut meredup. */
+/* STOP: merah rata, besar, selalu di tempat yang sama. Satu-satunya
+   bayangan di halaman: tombol ini harus terasa bisa ditekan. */
 .estop-btn {
-    background: linear-gradient(to bottom, #e34b4b 0%, #b81c1c 100%);
-    color: #fff;
-    border: 2px solid #7d0f0f;
-    font-weight: bold;
-    font-size: 14px;
-    letter-spacing: 1px;
-    padding: 8px 16px;
-    min-height: 44px;
-    border-radius: 3px;
+    width: auto;
+    min-width: 116px;
+    min-height: 48px;
+    margin: 0;
+    background: #c8102e;
+    color: #ffffff;
+    border: 2px solid #8a0a1f;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 0.06em;
+    padding: 6px 22px;
+    border-radius: var(--radius-md);
+    box-shadow: 0 2px 0 #8a0a1f, 0 3px 8px rgba(138, 10, 31, 0.35);
     cursor: pointer;
 }
-.estop-btn:active { background: #8f1010; }
-
-
+.estop-btn:hover { background: #e01535; border-color: #8a0a1f; }
+.estop-btn:active {
+    background: #8a0a1f;
+    box-shadow: none;
+    transform: translateY(2px);
+}
+.estop-btn:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
 
 /* ─── Bar sumbu ────────────────────────────────────────────────── */
-/* Pembacaan angka saja tidak cukup: perbedaan thro:1 dan thro:2 mudah
-   terlewat, sementara panjang bar terbaca tanpa harus dibaca. */
-.axis-bars { margin-bottom: 8px; }
-.axis-row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+.axis-bars {
+    margin-bottom: 14px;
+    display: grid;
+    gap: 6px;
+}
+.axis-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
 .axis-key {
     width: 34px;
-    font-family: 'Courier New', monospace;
-    font-size: 10px;
-    color: #666;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
 }
 .axis-track {
     flex: 1;
-    height: 8px;
-    background: #d8d8d8;
-    border: 1px solid #b0b0b0;
+    height: 10px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: 2px;
     position: relative;
     overflow: hidden;
 }
-/* Garis tengah menandai nol — tanpa itu, bar pendek ke kiri dan bar pendek
-   ke kanan terlihat sama. */
 .axis-track::before {
     content: '';
     position: absolute;
     left: 50%; top: 0; bottom: 0;
-    width: 1px;
-    background: #999;
+    width: 2px;
+    transform: translateX(-50%);
+    background: var(--border-strong);
+    z-index: 1;
 }
 .axis-fill {
     position: absolute;
     top: 0; bottom: 0;
-    background: #2a7ac8;
+    background: var(--signal);
     width: 0;
 }
 
@@ -164,38 +168,51 @@
 .pad-body {
     display: grid;
     grid-template-columns: auto 1fr auto;
-    gap: 10px;
+    gap: 16px;
     align-items: center;
 }
 
-.stick-wrap { text-align: center; }
+.stick-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
 
+/* Bidang stick: lingkaran rata dengan garis silang tipis sebagai acuan
+   titik nol, seperti skala pada instrumen. */
 .stick-pad {
-    width: 132px;
-    height: 132px;
+    width: 136px;
+    height: 136px;
     border-radius: 50%;
-    background: radial-gradient(circle at 50% 42%, #fbfbfb 0%, #d2d2d2 78%, #b4b4b4 100%);
-    border: 2px solid #8a8a8a;
+    background:
+        linear-gradient(var(--border-subtle), var(--border-subtle)) center / 1px 100% no-repeat,
+        linear-gradient(var(--border-subtle), var(--border-subtle)) center / 100% 1px no-repeat,
+        var(--bg-inset);
+    border: 2px solid var(--border-strong);
     position: relative;
     cursor: grab;
     touch-action: none;
 }
-.stick-pad:active { cursor: grabbing; }
+.stick-pad:active {
+    cursor: grabbing;
+    border-color: var(--text-primary);
+}
 
-/* Pad kanan hanya bergerak vertikal (lateral butuh thruster yang tidak ada),
-   jadi bentuknya dibuat lonjong supaya batasannya terlihat, bukan hanya
-   terasa saat dicoba. */
 .stick-pad.stick-vert {
-    width: 84px;
-    border-radius: 42px / 66px;
+    width: 86px;
+    border-radius: 43px / 68px;
+    background:
+        linear-gradient(var(--border-subtle), var(--border-subtle)) center / 1px 100% no-repeat,
+        var(--bg-inset);
 }
 
 .stick-knob {
     width: 46px;
     height: 46px;
     border-radius: 50%;
-    background: radial-gradient(circle at 40% 35%, #6a6a6a 0%, #2c2c2c 70%, #141414 100%);
-    border: 2px solid #ff5a2b;   /* oranye, meniru topi stick pad fisiknya */
+    background: var(--logo-navy);
+    border: 3px solid var(--signal);
+    box-shadow: 0 2px 6px rgba(4, 24, 78, 0.4);
     position: absolute;
     left: 50%; top: 50%;
     transform: translate(-50%, -50%);
@@ -205,270 +222,294 @@
 .stick-hint {
     position: absolute;
     font-size: 9px;
-    color: #6a6a6a;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--text-muted);
     pointer-events: none;
     white-space: nowrap;
+    background: var(--bg-inset);
+    padding: 0 2px;
 }
-.stick-hint-t { top: 4px;  left: 50%; transform: translateX(-50%); }
-.stick-hint-b { bottom: 4px; left: 50%; transform: translateX(-50%); }
-.stick-hint-l { left: 4px;  top: 50%; transform: translateY(-50%); }
-.stick-hint-r { right: 4px; top: 50%; transform: translateY(-50%); }
+.stick-hint-t { top: 8px;  left: 50%; transform: translateX(-50%); }
+.stick-hint-b { bottom: 8px; left: 50%; transform: translateX(-50%); }
+.stick-hint-l { left: 5px;  top: 50%; transform: translateY(-50%); }
+.stick-hint-r { right: 5px; top: 50%; transform: translateY(-50%); }
+/* Knob selalu di atas label: saat digeser ia menutupi label, bukan
+   sebaliknya. */
+.stick-hint { z-index: 1; }
+.stick-knob { z-index: 2; }
 
 .stick-cap {
-    font-size: 10px;
-    color: #666;
-    margin-top: 3px;
-    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+    white-space: nowrap;
 }
 
 /* ─── Tombol aksi ──────────────────────────────────────────────── */
 .pad-actions {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
+    gap: 6px;
     align-content: center;
 }
 
 .pad-act-btn {
+    position: relative;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1px;
-    min-height: 46px;
-    padding: 4px 2px;
-    background: linear-gradient(to bottom, #fdfdfd 0%, #dcdcdc 100%);
-    border: 1px solid #999;
-    border-radius: 3px;
+    gap: 3px;
+    min-height: 60px;
+    margin: 0;
+    padding: 6px 4px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
     cursor: pointer;
     font-family: inherit;
+    color: var(--text-primary);
 }
-.pad-act-btn:active { background: #c8c8c8; }
-.pa-icon  { font-size: 15px; line-height: 1; }
-.pa-label { font-size: 9.5px; color: #333; text-align: center; line-height: 1.1; }
-.pa-hint  { font-size: 8px; color: #999; font-family: 'Courier New', monospace; }
+.pad-act-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--text-secondary);
+}
+.pad-act-btn:active:not(:disabled) { background: var(--bg-inset); }
+
+.pa-icon  {
+    width: 20px; height: 20px;
+    fill: none; stroke: currentColor; stroke-width: 2.25;
+    stroke-linecap: square; stroke-linejoin: miter;
+}
+.pa-label { font-size: 13px; font-weight: 600; text-align: center; line-height: 1.15; }
+.pa-hint  { font-size: 11px; color: var(--text-muted); }
 
 .pad-act-btn.on {
-    background: linear-gradient(to bottom, #ffe9a8 0%, #f5c842 100%);
-    border-color: #a8862a;
+    background: var(--signal);
+    border-color: var(--signal-line);
+    color: var(--signal-ink);
 }
-.pad-act-btn.on .pa-label { color: #3a2c00; font-weight: bold; }
+.pad-act-btn.on .pa-label { font-weight: 700; }
+.pad-act-btn.on .pa-hint  { color: #4a3a00; }
 
-/* Dua alasan tombol bisa mati, dan keduanya harus terlihat BERBEDA.
-
-   Menunggu PCAP  → biru pudar, bergaris putus. Ini sementara; akan hidup
-                    sendiri begitu satu baris di rov_caps.py diubah.
-   Tidak ada perangkat → abu-abu rata, bergaris silang. Ini permanen sampai
-                    ada thruster samping yang dibeli dan dipasang.
-
-   Kalau keduanya terlihat sama, orang akan menunggu sesuatu yang tidak akan
-   pernah datang. */
 .pad-act-btn:disabled { cursor: not-allowed; }
 
+/* Menunggu PCAP: garis putus-putus, label ditandai di pojok. */
 .pad-act-btn.pending-pcap {
-    background: #eef3f9;
-    border: 1px dashed #7a9fc4;
-    opacity: 0.72;
+    background: transparent;
+    border: 1px dashed var(--border-strong);
+    color: var(--text-muted);
 }
-.pad-act-btn.pending-pcap .pa-label { color: #46688c; font-style: italic; }
+.pad-act-btn.pending-pcap .pa-label { font-style: italic; }
 .pad-act-btn.pending-pcap::after {
     content: 'PCAP';
     position: absolute;
-    font-size: 7px;
-    color: #7a9fc4;
+    top: 3px;
+    right: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    padding: 0 3px;
+    border-radius: 2px;
+    line-height: 1.3;
 }
 
+/* Tidak ada perangkat keras */
 .pad-act-btn.pending-hardware {
-    background: repeating-linear-gradient(
-        45deg, #e8e8e8, #e8e8e8 4px, #dedede 4px, #dedede 8px);
-    border: 1px solid #b8b8b8;
-    opacity: 0.55;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    opacity: 0.7;
 }
-.pad-act-btn.pending-hardware .pa-label { color: #888; text-decoration: line-through; }
+.pad-act-btn.pending-hardware .pa-label { text-decoration: line-through; }
 
 /* ─── Kaki panel ───────────────────────────────────────────────── */
 .pad-foot {
-    margin-top: 8px;
-    padding-top: 6px;
-    border-top: 1px solid #c4c4c4;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-subtle);
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 4px 10px;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 8px 14px;
     align-items: center;
 }
 
+.pad-foot-status { display: flex; flex-direction: column; gap: 2px; }
+
 .pad-status {
-    font-family: 'Courier New', monospace;
-    font-size: 10px;
-    color: #999;
+    font-size: 13px;
+    color: var(--text-muted);
 }
-.pad-status.on { color: #1f7a1f; font-weight: bold; }
+.pad-status.on { color: var(--success); font-weight: 700; }
 
 .pad-calib-note {
-    font-family: 'Courier New', monospace;
-    font-size: 9px;
-    color: #888;
+    font-size: 12px;
+    color: var(--text-muted);
 }
 
+.deadzone-wrap { display: flex; flex-direction: column; gap: 2px; }
+.deadzone-wrap .ctl-label { margin: 0; }
+.deadzone-wrap input[type="range"] { margin: 2px 0 0; }
+
 .mini-btn {
-    font-size: 10px;
-    padding: 3px 6px;
-    background: #f0f0f0;
-    border: 1px solid #a8a8a8;
-    border-radius: 2px;
-    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 10px;
+    margin: 0;
 }
 
 .caps-note {
     grid-column: 1 / -1;
-    font-size: 9.5px;
-    color: #7a6000;
-    background: #fffbe8;
-    border-left: 3px solid #d4a017;
-    padding: 3px 6px;
-    line-height: 1.4;
+    font-size: 12px;
+    color: var(--warning);
+    background: var(--warning-soft);
+    border: 1px solid var(--warning);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    line-height: 1.45;
 }
 
 /* ─── Layar sempit (HP/tablet) ─────────────────────────────────── */
-/* Di HP, pad harus lebih besar, bukan lebih kecil: jempol jauh kurang
-   presisi dibanding kursor, dan operator memegang perangkat dengan dua
-   tangan sambil melihat air, bukan layar. */
 @media (max-width: 1100px) {
-    .pad-body {
-        grid-template-columns: auto 1fr auto;
-        gap: 6px;
-    }
-    .stick-pad { width: 118px; height: 118px; }
-    .stick-pad.stick-vert { width: 74px; }
+    .pad-body { grid-template-columns: auto 1fr auto; gap: 10px; }
+    .stick-pad { width: 120px; height: 120px; }
+    .stick-pad.stick-vert { width: 76px; }
     .pad-actions { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 620px) {
-    .pad-panel { padding: 6px; }
+    .pad-panel { padding: 10px; }
     .pad-head {
         display: grid;
         grid-template-columns: 1fr auto auto;
         grid-template-areas:
             "title heartbeat stop"
             "vector vector vector";
-        gap: 6px;
+        gap: 8px;
         align-items: center;
     }
     .pad-title { grid-area: title; }
-    .move-heartbeat { grid-area: heartbeat; }
+    .move-heartbeat { grid-area: heartbeat; min-width: 0; }
     .estop-btn {
         grid-area: stop;
-        width: auto;
         min-width: 96px;
-        margin: 0;
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 14px;
+        padding-right: 14px;
     }
-    .vec-readout {
-        grid-area: vector;
-        width: 100%;
-        min-width: 0;
-        font-size: 12px;
-    }
+    .vec-readout { grid-area: vector; width: 100%; font-size: 12px; }
+    .pad-foot { grid-template-columns: 1fr; }
     .pad-body {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-template-areas: "left right" "acts acts";
-        gap: 8px;
+        gap: 12px;
     }
     .stick-wrap:first-child { grid-area: left; }
     .stick-wrap:last-child  { grid-area: right; }
     .pad-actions {
         grid-area: acts;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .stick-pad { width: 128px; height: 128px; }
-    .stick-pad.stick-vert { width: 82px; }
+    .stick-pad { width: 122px; height: 122px; }
+    .stick-pad.stick-vert { width: 80px; }
 }
 
-/* ═══ Mode simulasi ═══════════════════════════════════════════════
-   Kesalahan yang berbahaya bukan "mengira mode nyata padahal simulasi" —
-   itu cuma membingungkan. Yang berbahaya kebalikannya: mengira sedang
-   simulasi padahal perintahnya sungguhan. Karena itu statusnya diberi
-   pita penuh selebar panel, bukan sekadar centang kecil di pojok. */
+/* ═══ Mode simulasi ═══════════════════════════════════════════════ */
+/* Garis miring = kondisi latihan, dikenal dari pita penghalang lapangan. */
 .sim-banner {
     background: repeating-linear-gradient(
-        45deg, #2e5c8a, #2e5c8a 10px, #27507a 10px, #27507a 20px);
-    color: #fff;
-    font-weight: bold;
-    font-size: 12px;
-    letter-spacing: 0.5px;
+        -45deg, var(--logo-navy), var(--logo-navy) 10px, #0b2a72 10px, #0b2a72 20px);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 14px;
     text-align: center;
-    padding: 5px;
-    margin-bottom: 6px;
-    border: 1px solid #1d3d5e;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    border-radius: var(--radius-sm);
 }
-.pad-panel.sim { background: #e6edf5; border-color: #2e5c8a; }
-.cb-label.cb-sim { color: #24507d; font-weight: bold; }
+.pad-panel.sim { border: 2px dashed var(--logo-navy); }
+:root[data-theme="dark"] .pad-panel.sim { border-color: var(--signal); }
+.cb-label.cb-sim { font-weight: 700; }
 
 /* ═══ Mode belajar ════════════════════════════════════════════════ */
 .learn-box {
-    margin-top: 8px;
-    border: 1px solid #b8b8b8;
-    background: #f7f7f7;
-    padding: 4px 6px;
+    margin-top: 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-inset);
+    padding: 0 12px;
 }
 .learn-box summary {
     cursor: pointer;
-    font-size: 12px;
-    font-weight: bold;
-    padding: 2px 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    padding: 10px 0;
+    min-height: 40px;
 }
+.learn-box[open] { padding-bottom: 12px; }
 .learn-hint {
-    font-size: 10px;
-    color: #666;
+    font-size: 13px;
+    color: var(--text-secondary);
     line-height: 1.5;
-    margin: 4px 0 6px;
+    margin: 0 0 10px;
+    max-width: 70ch;
 }
-/* Peringatan "tidak ada gamepad". Sengaja tidak dibuat sehalus .learn-hint:
-   ini menjelaskan kenapa seluruh tabel di bawahnya tidak akan merespons. */
 .learn-warn {
-    font-size: 10px;
+    font-size: 13px;
     line-height: 1.5;
-    color: #7a4b00;
-    background: #fff4d6;
-    border: 1px solid #c8942a;
-    border-radius: 3px;
-    padding: 5px 7px;
-    margin: 0 0 6px;
+    color: var(--warning);
+    background: var(--warning-soft);
+    border: 1px solid var(--warning);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    margin: 0 0 10px;
 }
 .learn-row {
     display: grid;
     grid-template-columns: 1fr auto auto;
-    gap: 6px;
+    gap: 8px;
     align-items: center;
-    padding: 2px 0;
-    border-bottom: 1px solid #e4e4e4;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border-subtle);
 }
-.lr-label { font-size: 11px; color: #333; }
+.lr-label { font-size: 13px; color: var(--text-primary); }
 .lr-slot {
-    font-family: 'Courier New', monospace;
-    font-size: 11px;
-    color: #1f6f1f;
-    background: #eaf6ea;
-    border: 1px solid #b9dab9;
-    padding: 1px 6px;
-    min-width: 44px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--success);
+    background: var(--success-soft);
+    border: 1px solid var(--success);
+    border-radius: var(--radius-sm);
+    padding: 2px 8px;
+    min-width: 48px;
     text-align: center;
 }
-/* Belum dipetakan harus terlihat berbeda dari sudah — sekilas, tanpa
-   membaca. Daftar setengah jadi adalah keadaan normal saat memetakan. */
-.lr-slot.unset { color: #999; background: #f0f0f0; border-color: #d4d4d4; }
+.lr-slot.unset {
+    color: var(--text-muted);
+    background: var(--bg-surface);
+    border-color: var(--border-subtle);
+}
 .lr-btn {
-    font-size: 10px;
-    padding: 2px 8px;
-    border: 1px solid #a8a8a8;
-    background: #f0f0f0;
-    cursor: pointer;
-    min-width: 62px;
+    width: auto;
+    min-height: 32px;
+    margin: 0;
+    font-size: 13px;
+    padding: 4px 10px;
+    min-width: 76px;
 }
 .lr-btn.waiting {
-    background: #ffe9a8;
-    border-color: #c8942a;
-    font-weight: bold;
+    background: var(--signal);
+    border-color: var(--signal-line);
+    color: var(--signal-ink);
+    font-weight: 700;
 }
-.learn-btn-row { display: flex; gap: 6px; margin-top: 6px; }
+.learn-btn-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+.learn-btn-row .mini-btn { width: auto; }

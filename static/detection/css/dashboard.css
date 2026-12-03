@@ -1,412 +1,822 @@
 /*
- * Dashboard CSS — meniru tampilan PyQt5 desktop application.
+ * dashboard.css v10: konsol operasi lapangan ROSAKU.
  *
- * Palette diambil dari styling di ui_main_window_gps.py:
- *   • Map background        : #1c2e45  (dark navy)
- *   • Map title background  : #dbe5f0  (light blue tint)
- *   • Border                : #888 / #aaa / #c0c0c0
- *   • Coordinate text       : #003d80  (dark blue)
- *   • Video background      : #333     (dark gray)
- *   • Video border          : 2px solid black
- *   • Window background     : #f0f0f0  (default Qt light gray)
- *
- * Font: Segoe UI untuk umum, Courier New untuk koordinat/mono.
+ * Keputusan desain (satu baris alasan tiap keputusan):
+ *   Header putih #ffffff  : sama dengan latar logo ROSAKU, jadi logo menyatu
+ *                           tanpa kotak. Tetap putih di tema gelap.
+ *   Navy #04184e          : diambil langsung dari huruf logo, warna identitas.
+ *   Kuning #f5b700        : panah "A" di logo. Satu-satunya aksen, dan artinya
+ *                           selalu sama: "sedang aktif / menyala".
+ *   Biru #1e8fd6          : iris "O" di logo, dipakai hanya untuk cincin fokus
+ *                           keyboard dan jejak lintasan di peta.
+ *   Merah                 : hanya untuk STOP dan aksi berbahaya.
+ *   Barlow (lokal)        : bentuknya dari rambu jalan; angka lebar dan tegas,
+ *                           terbaca di bawah matahari. Di-host lokal karena
+ *                           konsol jalan offline di jaringan router ROV.
+ *   Radius kecil (4/6px)  : alat kerja, bukan kartu aplikasi konsumen.
+ *   Tanpa bayangan besar  : panel dibedakan dengan garis dan bidang, bukan
+ *                           efek melayang.
+ *   Terang/gelap          : terang untuk siang di dermaga, gelap untuk malam
+ *                           atau ruang kendali redup. Operator yang memilih.
  */
 
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/barlow-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/barlow-500-latin.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/barlow-600-latin.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/barlow-700-latin.woff2") format("woff2"); }
+
+/* ═══ Token: tema terang (bawaan) ═══════════════════════════════════ */
+:root {
+    color-scheme: light;
+
+    /* Warna logo: tetap di kedua tema */
+    --logo-bg: #ffffff;
+    --logo-navy: #04184e;
+    --signal: #f5b700;
+    --signal-ink: #1f1700;
+    --eye: #1e8fd6;
+
+    --bg-canvas: #e7ebf0;
+    --bg-surface: #ffffff;
+    --bg-inset: #f2f4f7;
+    --bg-hover: #e9eef5;
+    --border-subtle: #d3d9e2;
+    --border-strong: #9aa6b8;
+
+    --text-primary: #0b1733;
+    --text-secondary: #34445f;
+    --text-muted: #56647c;
+
+    --action-bg: #04184e;
+    --action-bg-hover: #0b2a72;
+    --action-ink: #ffffff;
+
+    --signal-soft: #fff4cc;
+    --signal-line: #c99700;
+
+    --success: #11693a;
+    --success-soft: #dcf2e4;
+    --warning: #7d4d00;
+    --warning-soft: #fdf0d2;
+    --danger: #b80f2a;
+    --danger-soft: #fbe3e6;
+    --danger-line: #e59aa6;
+    --detect: #c2410c;
+
+    --track: #c9d1dc;
+    --video-bg: #000000;
+    --map-bg: #dbe2ea;
+
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+
+    --font-sans: "Barlow", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+
+/* ═══ Token: tema gelap ═════════════════════════════════════════════ */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg-canvas: #060d1f;
+    --bg-surface: #0d1830;
+    --bg-inset: #12203d;
+    --bg-hover: #182a4e;
+    --border-subtle: #22355a;
+    --border-strong: #46608f;
+
+    --text-primary: #e9eef7;
+    --text-secondary: #b9c5da;
+    --text-muted: #93a3bf;
+
+    --action-bg: #e9eef7;
+    --action-bg-hover: #ffffff;
+    --action-ink: #04184e;
+
+    --signal-soft: #3a2f05;
+    --signal-line: #f5b700;
+
+    --success: #63d08f;
+    --success-soft: #0f3221;
+    --warning: #f3c25d;
+    --warning-soft: #3a2b08;
+    --danger: #ff6b7d;
+    --danger-soft: #3d0f18;
+    --danger-line: #8f2a3a;
+    --detect: #ff8a4c;
+
+    --track: #26385d;
+    --map-bg: #17243f;
+}
+
+/* ═══ Dasar ═════════════════════════════════════════════════════════ */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
-    height: 100%;
-    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-    background: #f0f0f0;
-    color: #222;
-    font-size: 13px;
+    min-height: 100%;
+    font-family: var(--font-sans);
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
 }
 
-/* ═══ Banner ═══════════════════════════════════════════════════════ */
-.banner {
-    width: 100%;
-    background: #f0f0f0;
-    text-align: center;
-    line-height: 0;            /* hilangkan gap di bawah <img> */
+body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
 }
-.banner img {
-    max-width: 100%;
-    height: auto;
+
+::selection { background: var(--signal); color: var(--signal-ink); }
+
+:focus-visible {
+    outline: 3px solid var(--eye);
+    outline-offset: 2px;
+}
+
+* { scrollbar-color: var(--border-strong) transparent; scrollbar-width: thin; }
+
+.sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.ic {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+}
+
+kbd {
     display: inline-block;
+    min-width: 18px;
+    padding: 0 4px;
+    margin-left: 2px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+    color: var(--text-secondary);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-bottom-width: 2px;
+    border-radius: 3px;
 }
 
-/* ═══ Main 3-column layout ═══════════════════════════════════════ */
-.main-layout {
-    display: grid;
-    grid-template-columns: 1fr 280px 400px;
+/* ═══ Header: putih seperti latar logo, tidak ikut tema ═══════════════ */
+.app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 16px;
+    background: var(--logo-bg);
+    border-bottom: 1px solid #d3d9e2;
+    color: var(--logo-navy);
+}
+
+.header-brand { display: flex; align-items: center; min-width: 0; }
+
+.brand-logo {
+    height: 48px;
+    width: auto;
+    display: block;
+}
+
+.header-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.banner {
+    display: flex;
+    align-items: center;
+    max-height: 52px;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+}
+.banner img { max-height: 52px; width: auto; display: block; }
+
+/* Tombol tema ada di header putih, jadi warnanya dikunci ke warna logo. */
+.theme-btn {
+    width: auto;
+    margin: 0;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
     gap: 8px;
-    padding: 8px;
+    padding: 0 14px;
+    background: #ffffff;
+    color: var(--logo-navy);
+    border: 1.5px solid var(--logo-navy);
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    font-size: 13px;
+    white-space: nowrap;
+}
+.theme-btn:hover { background: #eef1f7; border-color: var(--logo-navy); }
+.theme-btn .ic-sun { display: none; }
+:root[data-theme="dark"] .theme-btn .ic-sun { display: block; }
+:root[data-theme="dark"] .theme-btn .ic-moon { display: none; }
+
+/* ═══ Tata letak 3 kolom ════════════════════════════════════════════ */
+.main-layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px 410px;
+    gap: 12px;
+    padding: 12px;
     align-items: start;
 }
+.main-layout > * { min-width: 0; }
 
-/* Responsive: stack di layar sempit */
 @media (max-width: 1100px) {
     .main-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        padding: 10px;
     }
-    .controls-panel, .gps-panel {
-        width: 100%;
-    }
+    .app-header { padding: 8px 12px; }
+    .brand-logo { height: 40px; }
+    .banner { display: none; }
 }
 
-/* ═══ LEFT: Video panel ══════════════════════════════════════════ */
+/* ═══ Panel ══════════════════════════════════════════════════════════ */
+.panel-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 14px;
+}
+
+.card-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.section-header,
+.map-title,
+.tele-label,
+.wp-table-label {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-primary);
+}
+
+.map-title,
+.tele-label,
+.wp-table-label {
+    margin-bottom: 10px;
+}
+
+.sub-header {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin: 14px 0 4px;
+}
+
+/* ═══ KIRI: video ════════════════════════════════════════════════════ */
 .video-panel {
-    border: 2px solid black;
-    background: #333;
-    min-height: 480px;
+    border-radius: var(--radius-lg);
+    background: var(--video-bg);
+    min-height: 460px;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
+    border: 1px solid var(--border-subtle);
 }
 .video-panel img {
     max-width: 100%;
     max-height: 100%;
     display: block;
-    background: #333;
+    background: var(--video-bg);
+    color: #9aa6b8;
+    font-size: 13px;
 }
 
 /* Di tablet/HP tinggi video mengikuti rasio gambar, bukan minimum desktop
-   480 px. Ini menghilangkan bidang hitam tinggi yang mendorong kontrol jauh
+   460 px. Ini menghilangkan bidang hitam tinggi yang mendorong kontrol jauh
    ke bawah layar. */
 @media (max-width: 1100px) {
-    .video-panel {
-        min-height: 0;
-        aspect-ratio: 16 / 9;
-    }
-    .video-panel img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-    }
+    .video-panel { min-height: 0; aspect-ratio: 16 / 9; }
+    .video-panel img { width: 100%; height: 100%; object-fit: contain; }
 }
 
-/* ═══ MIDDLE: Controls panel ═══════════════════════════════════ */
+/* ═══ TENGAH: pengaturan ═════════════════════════════════════════════ */
 .controls-panel {
-    background: #f5f5f5;
-    border: 1px solid #c0c0c0;
-    padding: 8px 10px;
-    min-height: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 .ctl-label {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     font-size: 13px;
-    color: #222;
-    margin: 6px 0 3px;
-}
-
-.ctl-readonly {
-    background: white;
-    border: 1px solid #aaa;
-    padding: 4px 6px;
-    font-family: 'Courier New', monospace;
-    font-size: 11px;
-    color: #003d80;
-    border-radius: 2px;
-    word-break: break-all;
-}
-
-.status-line {
-    font-size: 11px;
-    padding: 3px 0 6px;
-    color: #999;
-    font-family: 'Courier New', monospace;
-}
-.status-line.active   { color: #1f7a1f; }
-.status-line.inactive { color: #999;    }
-.status-line.error    { color: #b03030; }
-
-input[type="range"] {
-    width: 100%;
-    margin: 4px 0 8px;
-}
-
-.cb-label {
-    display: block;
-    cursor: pointer;
-    margin: 3px 0;
-    font-size: 13px;
-    user-select: none;
-}
-.cb-label input[type="checkbox"] {
-    margin-right: 6px;
-    vertical-align: middle;
-}
-
-button {
-    width: 100%;
-    padding: 5px 8px;
-    margin: 3px 0;
-    border: 1px solid #888;
-    border-radius: 2px;
-    background: linear-gradient(to bottom, #fafafa 0%, #e8e8e8 100%);
-    color: #222;
-    cursor: pointer;
-    font-family: inherit;
-    font-size: 12px;
-    text-align: center;
-}
-button:hover {
-    background: linear-gradient(to bottom, #ffffff 0%, #d8d8d8 100%);
-    border-color: #555;
-}
-button:active {
-    background: linear-gradient(to bottom, #d0d0d0 0%, #c0c0c0 100%);
-}
-
-.separator {
-    border: none;
-    border-top: 1px solid #b0b0b0;
-    border-bottom: 1px solid white;   /* Qt sunken effect */
-    margin: 10px 0;
-}
-
-.section-header {
-    font-weight: bold;
-    font-size: 13px;
-    text-align: center;
-    color: #444;
+    font-weight: 600;
+    color: var(--text-secondary);
     margin: 4px 0 6px;
 }
 
-/* ═══ RIGHT: GPS Panel ═══════════════════════════════════════════ */
-.gps-panel {
-    background: #f0f0f0;
+.range-badge {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    min-width: 34px;
+    text-align: center;
+}
+
+.ctl-readonly {
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    border-radius: var(--radius-sm);
+    word-break: break-all;
+}
+
+.ctl-select {
+    width: 100%;
+    min-height: 40px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text-primary);
+    font-weight: 500;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+.ctl-select:hover { border-color: var(--text-secondary); }
+.ctl-select:focus-visible { outline: 3px solid var(--eye); outline-offset: 1px; }
+.ctl-select:disabled {
+    color: var(--text-muted);
+    background: var(--bg-inset);
+    cursor: not-allowed;
+}
+
+/* Status koneksi: di kanan judul panel, supaya kondisi tiap subsistem
+   terbaca sekilas tanpa membuka panel. */
+.status-line {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+.status-line.active   { color: var(--success); }
+.status-line.inactive { color: var(--text-muted); }
+.status-line.error    { color: var(--danger); }
+
+.range-group { margin: 10px 0 12px; }
+
+input[type="range"] {
+    width: 100%;
+    margin: 4px 0;
+    accent-color: var(--logo-navy);
+    cursor: pointer;
+}
+:root[data-theme="dark"] input[type="range"] { accent-color: var(--signal); }
+input[type="range"]:disabled {
+    accent-color: var(--text-muted);
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 0.55;
+}
+/* Kedalaman HOP terkunci (HOP mati atau ikut kedalaman ROV). */
+.range-group.is-locked .ctl-label,
+.range-group.is-locked .range-badge {
+    color: var(--text-muted);
+    opacity: 0.7;
+}
+
+/* Sakelar: kuning = menyala. Artinya sama dengan tombol aktif di pad. */
+.toggle-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
+    margin: 6px 0 10px;
 }
 
-.map-title {
-    background: #dbe5f0;
-    border: 1px solid #888;
-    padding: 4px 6px;
-    font-weight: bold;
-    font-size: 13px;
-    text-align: center;
-    color: #222;
+.cb-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    user-select: none;
+    min-height: 34px;
 }
 
-/* Map (Leaflet container) */
-#map {
-    border: 1px solid #888;
-    background: #1c2e45;
-    height: 390px;
+/* Geometri: track 42×24 dengan border 1.5px → ruang dalam 39×21.
+   Bunderan 16px (border-box) → celah 2.5px sama di atas, bawah, kiri
+   (OFF) dan kanan (ON). Geser = 39 − 2×2.5 − 16 = 18px.
+   `* { box-sizing }` tidak menjangkau ::after, jadi diset eksplisit. */
+.cb-label input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
+    background: var(--track);
+    border: 1.5px solid var(--border-strong);
+    position: relative;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 0.12s ease-out, border-color 0.12s ease-out;
+}
+.cb-label input[type="checkbox"]::after {
+    content: '';
+    box-sizing: border-box;
+    position: absolute;
+    top: 50%;
+    left: 2.5px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--bg-surface);
+    border: 1.5px solid var(--border-strong);
+    transform: translateY(-50%);
+    transition: transform 0.12s ease-out;
+}
+.cb-label input[type="checkbox"]:checked {
+    background: var(--signal);
+    border-color: var(--signal-line);
+}
+.cb-label input[type="checkbox"]:checked::after {
+    transform: translate(18px, -50%);
+    background: var(--logo-navy);
+    border-color: var(--logo-navy);
+}
+/* Nomor urutan preprocessing di dalam bunderan (diisi JS lewat data-order). */
+.cb-label input[type="checkbox"][data-order]:checked::after {
+    content: attr(data-order);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--signal);
+    font-variant-numeric: tabular-nums;
+}
+.cb-label:hover input[type="checkbox"]:not(:checked) { border-color: var(--text-secondary); }
+.cb-label input[type="checkbox"]:focus-visible { outline: 3px solid var(--eye); outline-offset: 2px; }
+.cb-label input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* Deteksi YOLO dipisah garis tipis: ini hasil utama misi, bukan sekadar filter. */
+.cb-label.cb-yolo {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border-subtle);
+    font-weight: 600;
+}
+
+/* ═══ Tombol ═════════════════════════════════════════════════════════ */
+button {
     width: 100%;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 12px;
+    margin: 3px 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    transition: background-color 0.12s ease-out, border-color 0.12s ease-out;
+}
+button:hover { background: var(--bg-hover); border-color: var(--text-secondary); }
+button:active { background: var(--bg-inset); }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+
+.btn-primary {
+    background: var(--action-bg);
+    border-color: var(--action-bg);
+    color: var(--action-ink);
+}
+.btn-primary:hover {
+    background: var(--action-bg-hover);
+    border-color: var(--action-bg-hover);
 }
 
-/* Saat peta disembunyikan */
+.btn-accent {
+    background: var(--bg-surface);
+    border: 1.5px solid var(--text-primary);
+    color: var(--text-primary);
+}
+.btn-accent:hover { background: var(--bg-hover); border-color: var(--text-primary); }
+
+.btn-danger-ghost {
+    background: var(--bg-surface);
+    border-color: var(--danger-line);
+    color: var(--danger);
+}
+.btn-danger-ghost:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.btn-stack { display: flex; flex-direction: column; gap: 6px; }
+.btn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.btn-pair button { margin: 0; }
+
+.separator {
+    border: none;
+    border-top: 1px solid var(--border-subtle);
+    margin: 10px 0;
+}
+
+/* ═══ KANAN: peta ════════════════════════════════════════════════════ */
+.gps-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.map-card { display: flex; flex-direction: column; gap: 10px; }
+.map-card .map-title { margin-bottom: 0; }
+
+#map {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--map-bg);
+    height: 350px;
+    width: 100%;
+    overflow: hidden;
+}
 .gps-panel.map-hidden #map { display: none; }
 
-/* Coordinate frame */
-.coord-frame {
-    background: white;
-    border: 1px solid #aaa;
-    padding: 4px 6px;
-}
-.coord-row {
-    display: grid;
-    grid-template-columns: 78px 1fr 78px 1fr;
-    gap: 6px;
-    align-items: center;
-    padding: 2px 0;
-}
-.coord-key {
-    font-size: 12px;
-    color: #444;
-}
-.coord-val {
-    font-family: 'Courier New', monospace;
-    font-weight: bold;
-    color: #003d80;
-    font-size: 12px;
+.map-fallback {
+    color: var(--text-muted);
+    text-align: center;
+    padding: 40px 16px;
+    font-size: 14px;
 }
 
-/* Waypoint table */
-.wp-table-label {
-    font-weight: bold;
-    font-size: 13px;
-    margin: 4px 0 2px;
-    color: #222;
+.map-btn-row { display: flex; gap: 6px; }
+.map-btn-row button { flex: 1; margin: 0; padding: 6px 8px; font-size: 13px; }
+
+/* Koordinat dan sensor: label kecil di atas, angka besar di bawah.
+   Angka adalah isi panel ini, jadi angka yang paling menonjol. */
+.coord-frame,
+.tele-frame {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    overflow: hidden;
 }
+.coord-cell,
+.tele-cell {
+    background: var(--bg-surface);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+.coord-key,
+.tele-key {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+.coord-val,
+.tele-val {
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tele-frame.stale .tele-val { color: var(--text-muted); }
+.tele-val.warn {
+    color: var(--danger);
+    background: var(--danger-soft);
+    align-self: flex-start;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+}
+
+/* ═══ Waypoint ═══════════════════════════════════════════════════════ */
 .wp-table-wrap {
-    background: white;
-    border: 1px solid #aaa;
-    max-height: 160px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    max-height: 200px;
     overflow-y: auto;
 }
 #wp-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: 13px;
 }
 #wp-table thead th {
     position: sticky;
     top: 0;
-    background: #e8e8e8;
-    border-bottom: 1px solid #aaa;
-    padding: 4px 6px;
+    background: var(--bg-inset);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 7px 8px;
     text-align: left;
-    font-size: 11px;
-    font-weight: bold;
-    color: #444;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
 }
-#wp-table th.col-dot { width: 24px; text-align: center; }
+#wp-table th.col-dot { width: 26px; text-align: center; }
 #wp-table tbody td {
-    padding: 3px 6px;
-    border-bottom: 1px solid #eee;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-primary);
 }
-#wp-table tbody tr:nth-child(even) {
-    background: #f9f9f9;
-}
-#wp-table tbody td.col-dot {
-    text-align: center;
-    font-weight: bold;
-}
-.dot-normal { color: #44cc77; }
-.dot-detect { color: #ff6600; }
+#wp-table tbody tr:last-child td { border-bottom: none; }
+#wp-table tbody td.col-dot { text-align: center; font-weight: 700; }
+.dot-normal { color: var(--text-secondary); }
+.dot-detect { color: var(--detect); }
 
-/* Map button row */
-.map-btn-row {
-    display: flex;
-    gap: 4px;
+.wp-empty {
+    display: none;
+    padding: 14px 12px;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
 }
-.map-btn-row button {
-    flex: 1;
-    height: 26px;
-    margin: 0;
-    font-size: 12px;
-    padding: 2px 4px;
-}
+#wp-table:has(#wp-tbody:empty) thead { display: none; }
+#wp-table:has(#wp-tbody:empty) + .wp-empty { display: block; }
 
-/* ═══ Status bar ═══════════════════════════════════════════════════ */
+/* ═══ Bilah status: catatan peristiwa terakhir ════════════════════════ */
 .statusbar {
-    background: #e8e8e8;
-    border-top: 1px solid #aaa;
-    padding: 4px 12px;
-    font-size: 12px;
-    color: #444;
-    font-family: 'Courier New', monospace;
+    position: sticky;
+    bottom: 0;
+    z-index: 500;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-subtle);
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    min-width: 0;
+}
+#status-text {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    min-width: 0;
 }
+.status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--border-strong);
+}
+.statusbar[data-level="ok"]   .status-dot { background: var(--success); }
+.statusbar[data-level="warn"] .status-dot { background: var(--signal); }
+.statusbar[data-level="err"]  { background: var(--danger-soft); color: var(--danger); }
+.statusbar[data-level="err"]  .status-dot { background: var(--danger); }
 
-/* ═══ Leaflet overrides (supaya menyatu dengan tema desktop) ═══════ */
+/* ═══ Leaflet ════════════════════════════════════════════════════════ */
 .leaflet-container {
     font-family: inherit;
-    background: #1c2e45;
+    background: var(--map-bg);
 }
-.leaflet-control-attribution {
-    font-size: 9px;
-    opacity: 0.7;
+.leaflet-control-attribution { font-size: 10px; }
+
+.map-offline-tag {
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
 }
 
-/* ═══ ROV: kontrol & telemetri ═══════════════════════════════════ */
+/* Penanda di peta. ROV memakai kuning logo dengan tepi navy: terlihat di
+   peta OSM terang maupun grid offline gelap. */
+.rov-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--signal);
+    border: 3px solid var(--logo-navy);
+    box-shadow: 0 0 0 2px #ffffff;
+}
+.wp-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--logo-navy);
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.wp-dot.detect { background: #c2410c; }
 
-/* Checkbox unlock diberi warna peringatan: mencentangnya membuat tombol
-   di bawahnya benar-benar menggerakkan perangkat keras, bukan sekadar
-   mengubah tampilan. */
-.cb-label.cb-danger {
-    color: #a02020;
-    font-weight: bold;
+/* ═══ ROV: kunci & toggle ════════════════════════════════════════════ */
+.unlock-box {
+    margin: 10px 0 8px;
+    padding: 8px 10px;
+    background: var(--danger-soft);
+    border: 1px solid var(--danger-line);
+    border-radius: var(--radius-sm);
+}
+.cb-label.cb-danger { color: var(--danger); font-weight: 700; }
+.cb-label.cb-danger input[type="checkbox"]:checked {
+    background: var(--danger);
+    border-color: var(--danger);
+}
+.cb-label.cb-danger input[type="checkbox"]:checked::after {
+    background: #ffffff;
+    border-color: #ffffff;
 }
 
 .rov-control-group {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    margin-top: 4px;
+    gap: 6px;
+    margin-top: 6px;
 }
+.rov-control-group button { margin: 0; justify-content: flex-start; }
 .rov-control-group.disabled {
     opacity: 0.45;
     pointer-events: none;
 }
 
-/* Tombol toggle (lampu / depth hold / heading hold): status ON harus
-   terbaca sekilas, karena operator tidak selalu ingat apa yang sudah
-   dinyalakan. */
 .toggle-btn.on {
-    background: linear-gradient(to bottom, #ffe9a8 0%, #f5c842 100%);
-    border-color: #a8862a;
-    color: #3a2c00;
-    font-weight: bold;
+    background: var(--signal);
+    border-color: var(--signal-line);
+    color: var(--signal-ink);
+    font-weight: 700;
 }
+.toggle-btn.on:hover { background: #ffc61a; }
 
-/* Grid telemetri — 2 kolom, meniru tele_grid di panel PyQt5 */
-.tele-label {
-    font-weight: bold;
-    font-size: 13px;
-    margin: 4px 0 2px;
-    color: #222;
-}
-.tele-frame {
-    background: white;
-    border: 1px solid #aaa;
-    padding: 4px 6px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1px 10px;
-}
-.tele-frame.stale { opacity: 0.5; }
-.tele-cell {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding: 1px 0;
-}
-.tele-key {
-    font-size: 11px;
-    color: #444;
-}
-.tele-val {
-    font-family: 'Courier New', monospace;
-    font-weight: bold;
-    font-size: 12px;
-    color: #003d80;
-}
-
-/* Suhu internal berlebih: ROV didinginkan air, kalau dinyalakan di darat
-   angkanya naik terus dan itu perlu terlihat, bukan sekadar tercatat. */
-.tele-val.warn {
-    color: #b03030;
-    background: #ffe8e8;
-}
-
-@media (max-width: 1100px) {
-    .tele-frame { grid-template-columns: 1fr; }
-}
-
-/* ═══ Pilih kamera & statistik performa ══════════════════════════ */
-.ctl-select {
-    width: 100%;
-    background: white;
-    border: 1px solid #aaa;
-    padding: 4px 6px;
-    font-family: 'Courier New', monospace;
-    font-size: 11px;
-    color: #003d80;
-    border-radius: 2px;
-}
-.ctl-select:disabled { color: #999; background: #f2f2f2; }
-
-/* Baris statistik: kecil dan tenang. Ini informasi diagnostik, bukan
-   sesuatu yang perlu dilihat operator terus-menerus — tapi harus ADA,
-   supaya "pakai GPU atau tidak" bisa dibaca, bukan ditebak. */
+/* ═══ Statistik performa ═════════════════════════════════════════════ */
 .perf-line {
-    font-size: 10px;
-    font-family: 'Courier New', monospace;
-    color: #777;
-    padding: 2px 0 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 6px 0 2px;
     line-height: 1.5;
     word-break: break-word;
 }
-.perf-line .perf-gpu { color: #1f7a1f; font-weight: bold; }
-.perf-line .perf-cpu { color: #b06000; font-weight: bold; }
+.perf-line .perf-gpu { color: var(--success); font-weight: 700; }
+.perf-line .perf-cpu { color: var(--warning); font-weight: 700; }
+
+@media (max-width: 480px) {
+    .header-tools .theme-btn span {
+        position: absolute; width: 1px; height: 1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+    }
+    .theme-btn { padding: 0 11px; min-height: 44px; }
+    .coord-val, .tele-val { font-size: 17px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+}

@@ -4,108 +4,179 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ROV SAR Detection</title>
+    <title>Konsol ROV SAR ROSAKU</title>
+    <!-- Belum ada ikon tab resmi; dikosongkan supaya browser tidak meminta
+         /favicon.ico yang tidak ada. Ganti dengan ikon ROSAKU kalau sudah ada. -->
+    <link rel="icon" href="data:,">
 
-    <!-- Leaflet (LOKAL — supaya jalan offline di jaringan router ROV tanpa internet) -->
+    <!-- Tema dipasang sebelum render pertama supaya tidak berkedip.
+         Urutan: pilihan operator tersimpan, lalu preferensi sistem. -->
+    <script>
+        (function () {
+            var t = null;
+            try { t = localStorage.getItem('rosaku-theme'); } catch (e) {}
+            if (t !== 'light' && t !== 'dark') {
+                t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+
+    <!-- Leaflet (LOKAL, supaya jalan offline di jaringan router ROV tanpa internet) -->
     <link rel="stylesheet" href="{% static 'detection/vendor/leaflet/leaflet.css' %}"/>
     <script src="{% static 'detection/vendor/leaflet/leaflet.js' %}"></script>
 
     <link rel="stylesheet" href="{% static 'detection/css/dashboard.css' %}">
     <link rel="stylesheet" href="{% static 'detection/css/controls.css' %}">
+    <link rel="stylesheet" href="{% static 'detection/css/layout.css' %}">
 </head>
 <body>
 
-<!-- ═══ Banner ════════════════════════════════════════════════════════ -->
-<div class="banner">
-    <img src="{% static 'detection/img/ROV_BANNER.jpg' %}"
-         alt="ROV SAR Detection" onerror="this.style.display='none'">
-</div>
+<!-- Ikon digambar sendiri: garis 2.25, ujung siku, supaya terbaca tegas
+     di layar lapangan dan konsisten satu set. -->
+<svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <defs>
+        <symbol id="i-light" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/></symbol>
+        <symbol id="i-anchor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M4 13a8 8 0 0 0 16 0"/></symbol>
+        <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
+        <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+        <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+        <symbol id="i-level" viewBox="0 0 24 24"><path d="M3 12h18M7 7h10M7 17h10"/></symbol>
+        <symbol id="i-lateral" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+        <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+        <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></symbol>
+        <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+    </defs>
+</svg>
 
-<!-- ═══ Main 3-column layout ═════════════════════════════════════════ -->
-<div class="main-layout">
+<!-- Header selalu putih: sama dengan latar logo ROSAKU, di tema apa pun. -->
+<header class="app-header">
+    <div class="header-brand">
+        <img class="brand-logo" src="{% static 'detection/img/rosaku_logo.png' %}"
+             width="696" height="200"
+             alt="ROSAKU, Robot SAR Kampus UDINUS">
+    </div>
+    <div class="header-tools">
+        <button type="button" id="btn-theme" class="theme-btn" aria-pressed="false">
+            <svg class="ic ic-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+            <svg class="ic ic-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+            <span id="theme-label">Mode gelap</span>
+        </button>
+    </div>
+</header>
 
-    <!-- ─── LEFT: Video feed + panel kendali ──────────────────────── -->
+<h1 class="sr-only">Konsol operasi ROV SAR</h1>
+
+<main class="main-layout">
+
+    <!-- ─── KIRI: video + panel kendali ─────────────────────────── -->
     <div class="left-col">
         <div class="video-panel">
-            <img id="video" src="/video" alt="Memuat video stream…">
+            <img id="video" src="/video" alt="Siaran video kamera ROV">
+            <button type="button" id="btn-screenshot" class="video-shot">
+                <svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg>
+                Ambil screenshot
+            </button>
         </div>
 
         <!-- Panel kendali. Sengaja di bawah video, bukan di kolom tengah:
              di HP layoutnya menumpuk dan pad harus berada dalam jangkauan
              jempol tanpa menutupi gambar. Kelas .locked meredupkannya sampai
              operator membuka kunci secara sadar. -->
-        <div class="pad-panel locked" id="pad-panel">
+        <section class="pad-panel locked" id="pad-panel" aria-labelledby="pad-title">
 
             <div class="sim-banner" id="sim-banner" style="display:none">
-                🧪 MODE SIMULASI — perintah TIDAK dikirim ke wahana
+                Mode simulasi: perintah tidak dikirim ke wahana
             </div>
 
             <div class="pad-head">
-                <span class="pad-title">🕹 Kendali Wahana</span>
+                <h2 class="pad-title" id="pad-title">Kendali wahana</h2>
                 <span class="vec-readout" id="vec-readout">thro: 0  lift: 0  yaw: 0</span>
                 <span class="move-heartbeat idle" id="move-heartbeat"
                       title="Heartbeat perintah gerak ke server">TX terkunci</span>
-                <button id="btn-estop" class="estop-btn" title="Spasi / SELECT">STOP</button>
-            </div>
-
-            <div class="axis-bars">
-                <div class="axis-row"><span class="axis-key">thro</span>
-                    <div class="axis-track"><div class="axis-fill" id="bar-thro"></div></div></div>
-                <div class="axis-row"><span class="axis-key">lift</span>
-                    <div class="axis-track"><div class="axis-fill" id="bar-lift"></div></div></div>
-                <div class="axis-row"><span class="axis-key">yaw</span>
-                    <div class="axis-track"><div class="axis-fill" id="bar-yaw"></div></div></div>
+                <button type="button" id="btn-estop" class="estop-btn" title="Spasi / SELECT">STOP</button>
             </div>
 
             <div class="pad-body">
-                <div class="stick-wrap">
+                <div class="stick-wrap stick-wrap-l">
                     <div class="stick-pad" id="stick-left">
                         <div class="stick-knob" id="knob-left"></div>
                         <span class="stick-hint stick-hint-t">maju</span>
                         <span class="stick-hint stick-hint-b">mundur</span>
-                        <span class="stick-hint stick-hint-l">putar ↺</span>
-                        <span class="stick-hint stick-hint-r">putar ↻</span>
+                        <span class="stick-hint stick-hint-l" title="putar kiri">kiri</span>
+                        <span class="stick-hint stick-hint-r" title="putar kanan">kanan</span>
                     </div>
-                    <div class="stick-cap">Stick kiri — W A S D</div>
+                    <div class="stick-cap">Stick kiri <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
                 </div>
 
                 <div class="pad-actions" id="pad-actions"></div>
 
-                <div class="stick-wrap">
+                <div class="stick-wrap stick-wrap-r">
                     <div class="stick-pad stick-vert" id="stick-right">
                         <div class="stick-knob" id="knob-right"></div>
                         <span class="stick-hint stick-hint-t">naik</span>
                         <span class="stick-hint stick-hint-b">turun</span>
                     </div>
-                    <div class="stick-cap">Stick kanan — ↑ ↓</div>
+                    <div class="stick-cap">Stick kanan <kbd>↑</kbd><kbd>↓</kbd></div>
+                </div>
+
+                <div class="axis-bars" aria-label="Keluaran sumbu">
+                    <div class="axis-row"><span class="axis-key">thro</span>
+                        <div class="axis-track"><div class="axis-fill" id="bar-thro"></div></div></div>
+                    <div class="axis-row"><span class="axis-key">lift</span>
+                        <div class="axis-track"><div class="axis-fill" id="bar-lift"></div></div></div>
+                    <div class="axis-row"><span class="axis-key">yaw</span>
+                        <div class="axis-track"><div class="axis-fill" id="bar-yaw"></div></div></div>
                 </div>
             </div>
 
             <div class="pad-foot">
-                <div class="pad-status" id="pad-status">○ Gamepad tidak terhubung</div>
-                <div class="pad-calib-note" id="pad-calib-note"></div>
-                <button id="btn-pad-calib" class="mini-btn">🎯 Kalibrasi Netral</button>
+                <div class="pad-foot-status">
+                    <div class="pad-status" id="pad-status">○ Gamepad tidak terhubung</div>
+                    <div class="pad-calib-note" id="pad-calib-note"></div>
+                </div>
+
+                <button type="button" id="btn-pad-calib" class="mini-btn">
+                    <svg class="ic" aria-hidden="true"><use href="#i-target"/></svg>
+                    Kalibrasi netral
+                </button>
+
                 <label class="cb-label">
-                    <input type="checkbox" id="ctrl-keyboard" checked> Keyboard aktif
+                    <input type="checkbox" id="ctrl-keyboard" checked>
+                    <span>Keyboard aktif</span>
                 </label>
-                <label class="ctl-label">
-                    Deadzone — <span id="deadzone-label">15%</span>
-                </label>
-                <input type="range" id="ctrl-deadzone" min="0" max="40" value="15">
+
+                <div class="deadzone-wrap">
+                    <label class="ctl-label" for="ctrl-deadzone">
+                        Deadzone <span class="range-badge" id="deadzone-label">15%</span>
+                    </label>
+                    <input type="range" id="ctrl-deadzone" min="0" max="40" value="15">
+                </div>
+
                 <label class="cb-label cb-sim">
-                    <input type="checkbox" id="ctrl-sim"> Mode simulasi (tanpa ROV)
+                    <input type="checkbox" id="ctrl-sim">
+                    <span>Mode simulasi (tanpa ROV)</span>
                 </label>
-                <div class="caps-note" id="caps-note">memuat kapabilitas…</div>
+
+                <div class="caps-note" id="caps-note">Memuat kapabilitas…</div>
             </div>
 
             <!-- Mode belajar. Ada karena pemetaan bawaan mengandaikan
                  "standard gamepad mapping", dan pad yang tidak melaporkan
-                 dirinya standar akan memberi penomoran yang tidak cocok —
+                 dirinya standar akan memberi penomoran yang tidak cocok:
                  gejalanya tombol melakukan hal yang SALAH, bukan tidak
                  melakukan apa-apa. Menebak indeks yang benar bukan
                  pekerjaan operator. -->
             <details class="learn-box">
-                <summary>🎛 Pemetaan Kustom Controller</summary>
+                <summary>Pemetaan tombol controller</summary>
                 <div class="learn-hint">
                     Nyalakan mode simulasi dulu, lalu tekan “petakan” dan
                     tekan tombol yang diinginkan di controller. Untuk sumbu,
@@ -113,138 +184,199 @@
                 </div>
                 <div id="learn-table"></div>
                 <div class="learn-btn-row">
-                    <button id="btn-map-save" class="mini-btn">💾 Simpan Profil</button>
-                    <button id="btn-map-reset" class="mini-btn">↺ Kembali ke Bawaan</button>
+                    <button type="button" id="btn-map-save" class="mini-btn btn-primary">
+                        <svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>
+                        Simpan profil
+                    </button>
+                    <button type="button" id="btn-map-reset" class="mini-btn">
+                        <svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg>
+                        Kembali ke bawaan
+                    </button>
                 </div>
             </details>
-        </div>
+        </section>
     </div>
 
-    <!-- ─── MIDDLE: Controls (280px) ──────────────────────────────── -->
-    <div class="controls-panel">
+    <!-- ─── MIDDLE: pengaturan (316px). Penanda ini dipakai tes
+         test_beta81_controller untuk memotong isi #pad-panel. ───── -->
+    <aside class="controls-panel" aria-label="Pengaturan sistem">
 
-        <label class="ctl-label">Pilih Sumber Kamera:</label>
-        <select id="camera-select" class="ctl-select">
-            <option value="">memuat…</option>
-        </select>
-        <div class="status-line" id="capture-status">● Menginisialisasi</div>
-        <div class="perf-line" id="perf-line">—</div>
-
-        <label class="ctl-label">Depth (HOP) — <span id="hop-depth-label">1</span></label>
-        <input type="range" id="ctrl-hop-depth" min="1" max="7" value="1">
-
-        <label class="cb-label"><input type="checkbox" id="ctrl-hop"> Aktifkan HOP</label>
-        <label class="cb-label"><input type="checkbox" id="ctrl-clahe"> Aktifkan CLAHE</label>
-        <label class="cb-label"><input type="checkbox" id="ctrl-dehaze"> Aktifkan Dehaze</label>
-        <label class="cb-label"><input type="checkbox" id="ctrl-wb"> Aktifkan White Balance</label>
-        <label class="cb-label"><input type="checkbox" id="ctrl-yolo"> Aktifkan Deteksi YOLO</label>
-
-        <button id="btn-screenshot">📷  Ambil Screenshot</button>
-
-        <hr class="separator">
-
-        <div class="section-header">── GPS &amp; Peta ──</div>
-
-        <label class="ctl-label">Port GPS Serial:</label>
-        <div class="ctl-readonly" id="gps-source">memuat…</div>
-        <div class="status-line" id="gps-conn-status">● Menunggu fix</div>
-
-        <label class="cb-label"><input type="checkbox" id="ctrl-show-map" checked> Tampilkan Peta GPS</label>
-        <label class="cb-label"><input type="checkbox" id="ctrl-auto-wp"> Catat Waypoint Otomatis</label>
-        <label class="cb-label"><input type="checkbox" id="ctrl-mark-detect"> Tandai saat Deteksi YOLO</label>
-
-        <button id="btn-mark">📍  Tandai Lokasi Sekarang</button>
-        <button id="btn-export">💾  Ekspor Waypoint (.gpx)</button>
-        <button id="btn-clear">🗑  Hapus Semua Waypoint</button>
-
-        <hr class="separator">
-
-        <div class="section-header">── Telemetri ROV ──</div>
-
-        <div class="ctl-readonly" id="rov-source">memuat…</div>
-        <div class="status-line" id="rov-conn-status">● Menunggu telemetri</div>
-
-        <label class="cb-label">
-            <input type="checkbox" id="ctrl-rov-heading" checked>
-            Pakai Heading ROV (yaw)
-        </label>
-        <label class="cb-label">
-            <input type="checkbox" id="ctrl-rov-auto-depth" checked>
-            Depth HOP Otomatis dari ROV
-        </label>
-
-        <label class="cb-label cb-danger">
-            <input type="checkbox" id="ctrl-rov-unlock">
-            Buka Kunci Kontrol ROV
-        </label>
-
-        <div id="rov-control-group" class="rov-control-group disabled">
-            <button id="btn-rov-light" class="toggle-btn">💡  Lampu</button>
-            <button id="btn-rov-holdd" class="toggle-btn">⚓  Depth Hold</button>
-            <button id="btn-rov-holdy" class="toggle-btn">🧭  Heading Hold</button>
-        </div>
-    </div>
-
-    <!-- ─── RIGHT: GPS Map Panel (400px) ──────────────────────────── -->
-    <div class="gps-panel" id="gps-panel">
-
-        <div class="map-title">🛟  Peta GPS — Posisi Buoy Permukaan</div>
-
-        <div id="map"></div>
-
-        <div class="coord-frame">
-            <div class="coord-row">
-                <span class="coord-key">Latitude:</span>
-                <span class="coord-val" id="lat-val">—</span>
-                <span class="coord-key">Longitude:</span>
-                <span class="coord-val" id="lon-val">—</span>
+        <section class="panel-card" aria-labelledby="h-cam">
+            <div class="card-header">
+                <h2 class="section-header" id="h-cam">Kamera</h2>
+                <div class="status-line" id="capture-status">● Menginisialisasi</div>
             </div>
-            <div class="coord-row">
-                <span class="coord-key">Kedalaman:</span>
-                <span class="coord-val" id="depth-val">—</span>
-                <span class="coord-key">Heading:</span>
-                <span class="coord-val" id="hdg-val">—</span>
+
+            <label class="ctl-label" for="camera-select">Sumber kamera</label>
+            <select id="camera-select" class="ctl-select">
+                <option value="">memuat…</option>
+            </select>
+            <div class="perf-line" id="perf-line">–</div>
+
+            <h3 class="sub-header">Pemrosesan citra</h3>
+            <div class="toggle-list toggle-grid">
+                <label class="cb-label"><input type="checkbox" id="ctrl-hop"><span>HOP</span></label>
+                <label class="cb-label"><input type="checkbox" id="ctrl-clahe"><span>CLAHE</span></label>
+                <label class="cb-label"><input type="checkbox" id="ctrl-dehaze"><span>Dehaze</span></label>
+                <label class="cb-label"><input type="checkbox" id="ctrl-wb"><span>White balance</span></label>
+                <label class="cb-label cb-yolo"><input type="checkbox" id="ctrl-yolo"><span>Deteksi manusia (YOLO)</span></label>
+            </div>
+
+            <div class="range-group range-inline">
+                <label class="ctl-label" for="ctrl-hop-depth">
+                    Kedalaman HOP <span class="range-badge" id="hop-depth-label">1</span>
+                </label>
+                <input type="range" id="ctrl-hop-depth" min="1" max="7" value="1">
+            </div>
+        </section>
+
+        <section class="panel-card" aria-labelledby="h-gps">
+            <div class="card-header">
+                <h2 class="section-header" id="h-gps">GPS</h2>
+                <div class="status-line" id="gps-conn-status">● Menunggu fix</div>
+            </div>
+
+            <label class="ctl-label" for="gps-port-select">Port serial</label>
+            <select id="gps-port-select" class="ctl-select">
+                <option value="AUTO">[aktif] AUTO</option>
+            </select>
+
+            <div class="toggle-list">
+                <label class="cb-label"><input type="checkbox" id="ctrl-show-map" checked><span>Tampilkan peta</span></label>
+                <label class="cb-label"><input type="checkbox" id="ctrl-auto-wp"><span>Catat waypoint otomatis</span></label>
+                <label class="cb-label"><input type="checkbox" id="ctrl-mark-detect"><span>Tandai saat ada deteksi</span></label>
+            </div>
+        </section>
+
+        <section class="panel-card" aria-labelledby="h-rov">
+            <div class="card-header">
+                <h2 class="section-header" id="h-rov">ROV</h2>
+                <div class="status-line" id="rov-conn-status">● Menunggu telemetri</div>
+            </div>
+
+            <div class="ctl-readonly" id="rov-source">memuat…</div>
+
+            <div class="toggle-list">
+                <label class="cb-label">
+                    <input type="checkbox" id="ctrl-rov-heading" checked>
+                    <span>Pakai heading ROV (yaw)</span>
+                </label>
+                <label class="cb-label">
+                    <input type="checkbox" id="ctrl-rov-auto-depth" checked>
+                    <span>Kedalaman HOP ikut ROV</span>
+                </label>
+            </div>
+
+            <label class="cb-label cb-danger unlock-box">
+                <input type="checkbox" id="ctrl-rov-unlock">
+                <span>Buka kunci kontrol ROV</span>
+            </label>
+
+            <div id="rov-control-group" class="rov-control-group disabled">
+                <button type="button" id="btn-rov-light" class="toggle-btn">
+                    <svg class="ic" aria-hidden="true"><use href="#i-light"/></svg>
+                    Lampu
+                </button>
+                <button type="button" id="btn-rov-holdd" class="toggle-btn">
+                    <svg class="ic" aria-hidden="true"><use href="#i-anchor"/></svg>
+                    Depth lock
+                </button>
+                <button type="button" id="btn-rov-holdy" class="toggle-btn">
+                    <svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg>
+                    Heading lock
+                </button>
+            </div>
+        </section>
+
+    </aside>
+
+    <!-- ─── KANAN: peta + telemetri (410px) ─────────────────────── -->
+    <section class="gps-panel" id="gps-panel" aria-label="Peta dan telemetri">
+
+        <div class="panel-card map-card">
+            <h2 class="map-title">Posisi buoy permukaan</h2>
+
+            <div id="map"></div>
+
+            <div class="map-btn-row">
+                <button type="button" id="btn-zoom-in" aria-label="Perbesar peta">
+                    <svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>
+                    Perbesar
+                </button>
+                <button type="button" id="btn-zoom-out" aria-label="Perkecil peta">
+                    <svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg>
+                    Perkecil
+                </button>
+                <button type="button" id="btn-center" class="btn-accent">
+                    <svg class="ic" aria-hidden="true"><use href="#i-target"/></svg>
+                    Ke buoy
+                </button>
+            </div>
+
+            <dl class="coord-frame">
+                <div class="coord-cell"><dt class="coord-key">Latitude</dt><dd class="coord-val" id="lat-val">–</dd></div>
+                <div class="coord-cell"><dt class="coord-key">Longitude</dt><dd class="coord-val" id="lon-val">–</dd></div>
+                <div class="coord-cell"><dt class="coord-key">Kedalaman</dt><dd class="coord-val" id="depth-val">–</dd></div>
+                <div class="coord-cell"><dt class="coord-key">Heading</dt><dd class="coord-val" id="hdg-val">–</dd></div>
+            </dl>
+        </div>
+
+        <div class="panel-card tele-card">
+            <h2 class="tele-label">Sensor ROV</h2>
+            <dl class="tele-frame" id="tele-frame">
+                <div class="tele-cell"><dt class="tele-key">Roll</dt><dd class="tele-val" id="tele-R">–</dd></div>
+                <div class="tele-cell"><dt class="tele-key">Pitch</dt><dd class="tele-val" id="tele-P">–</dd></div>
+                <div class="tele-cell"><dt class="tele-key">Yaw</dt><dd class="tele-val" id="tele-Y">–</dd></div>
+                <div class="tele-cell"><dt class="tele-key">Kedalaman</dt><dd class="tele-val" id="tele-D">–</dd></div>
+                <div class="tele-cell"><dt class="tele-key">Suhu air</dt><dd class="tele-val" id="tele-to">–</dd></div>
+                <div class="tele-cell"><dt class="tele-key">Suhu dalam</dt><dd class="tele-val" id="tele-ti">–</dd></div>
+                <div class="tele-cell"><dt class="tele-key">Baterai</dt><dd class="tele-val" id="tele-batv">–</dd></div>
+                <div class="tele-cell"><dt class="tele-key">Waktu operasi</dt><dd class="tele-val" id="tele-RT">–</dd></div>
+            </dl>
+        </div>
+
+        <div class="panel-card wp-card">
+            <div class="wp-head">
+                <h2 class="wp-table-label">Waypoint</h2>
+                <div class="wp-actions">
+                    <button type="button" id="btn-mark" class="btn-accent">
+                        <svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>
+                        Tandai lokasi
+                    </button>
+                    <button type="button" id="btn-export" aria-label="Ekspor waypoint ke GPX">
+                        <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>
+                        GPX
+                    </button>
+                    <button type="button" id="btn-clear" class="btn-danger-ghost" aria-label="Hapus semua waypoint">
+                        <svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>
+                        Hapus
+                    </button>
+                </div>
+            </div>
+            <div class="wp-table-wrap">
+                <table id="wp-table">
+                    <thead>
+                        <tr>
+                            <th class="col-dot"><span class="sr-only">Jenis</span></th>
+                            <th>Nama</th>
+                            <th>Latitude</th>
+                            <th>Longitude</th>
+                        </tr>
+                    </thead>
+                    <tbody id="wp-tbody"></tbody>
+                </table>
+                <p class="wp-empty">Belum ada waypoint. Tekan “Tandai lokasi” atau nyalakan pencatatan otomatis di panel GPS.</p>
             </div>
         </div>
 
-        <div class="tele-label">Telemetri ROV:</div>
-        <div class="tele-frame" id="tele-frame">
-            <div class="tele-cell"><span class="tele-key">Roll</span><span class="tele-val" id="tele-R">—</span></div>
-            <div class="tele-cell"><span class="tele-key">Pitch</span><span class="tele-val" id="tele-P">—</span></div>
-            <div class="tele-cell"><span class="tele-key">Yaw</span><span class="tele-val" id="tele-Y">—</span></div>
-            <div class="tele-cell"><span class="tele-key">Kedalaman</span><span class="tele-val" id="tele-D">—</span></div>
-            <div class="tele-cell"><span class="tele-key">Suhu air</span><span class="tele-val" id="tele-to">—</span></div>
-            <div class="tele-cell"><span class="tele-key">Suhu dalam</span><span class="tele-val" id="tele-ti">—</span></div>
-            <div class="tele-cell"><span class="tele-key">Baterai</span><span class="tele-val" id="tele-batv">—</span></div>
-            <div class="tele-cell"><span class="tele-key">Waktu operasi</span><span class="tele-val" id="tele-RT">—</span></div>
-        </div>
+    </section>
 
-        <div class="wp-table-label">Waypoint Log:</div>
-        <div class="wp-table-wrap">
-            <table id="wp-table">
-                <thead>
-                    <tr>
-                        <th class="col-dot"></th>
-                        <th>Nama</th>
-                        <th>Latitude</th>
-                        <th>Longitude</th>
-                    </tr>
-                </thead>
-                <tbody id="wp-tbody"></tbody>
-            </table>
-        </div>
+</main>
 
-        <div class="map-btn-row">
-            <button id="btn-zoom-in">+  Zoom In</button>
-            <button id="btn-zoom-out">−  Zoom Out</button>
-            <button id="btn-center">⌖  Ke Buoy</button>
-        </div>
-    </div>
-
-</div>
-
-<!-- ═══ Status bar ═══════════════════════════════════════════════════ -->
-<div class="statusbar" id="status-msg">Status: Menginisialisasi...</div>
+<footer class="statusbar" id="status-msg" role="status" aria-live="polite" data-level="info">
+    <span class="status-dot" aria-hidden="true"></span>
+    <span id="status-text">Menginisialisasi</span>
+</footer>
 
 <script src="{% static 'detection/js/dashboard.js' %}"></script>
 <script src="{% static 'detection/js/controls.js' %}"></script>
