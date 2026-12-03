@@ -18,7 +18,8 @@ RTSP dan socket telemetri dari perangkat keras yang nyata.
 **Riwayat versi terbaru:**
 - **v11**: urutan preprocessing mengikuti urutan sakelar dinyalakan, nomor
   urutan tampil di sakelar, slider kedalaman HOP terkunci saat HOP mati atau
-  ikut ROV. Lihat `UPDATE_v11.md`.
+  ikut ROV. Pengaturan pindah ke `rov_sar.conf` (lihat "2. Konfigurasi").
+  Lihat `UPDATE_v11.md`.
 - **v10**: tampilan konsol lapangan ROSAKU, mode terang/gelap. Lihat
   `UPDATE_v10.md`.
 - Sebelumnya: lihat `CHANGELOG.md`, `UPDATE_beta8.1c.md`, `UPDATE_beta8.1f.md`.
@@ -195,6 +196,8 @@ python3 tests/test_rov_api.py         # gerbang unlock + token
 python3 tests/test_capture_rov.py     # routing PyAV, dedup, clamp depth
 python3 tests/test_source_switch.py   # ganti sumber runtime, pacing, stats
 python3 tests/test_v11_enhance_order.py  # urutan preprocessing (v11)
+python3 tests/test_appconf.py         # pembaca rov_sar.conf
+python3 tests/test_batch_env.py       # jalan.bat + rov_sar.conf
 ```
 
 `ROV_FAKE_WORKERS=1` menjalankan fake frame + GPS injector untuk test tanpa
@@ -211,7 +214,11 @@ rov_sar_web/
 ├── manage.py
 ├── requirements.txt
 ├── README.md
+├── rov_sar.conf              ← SEMUA pengaturan (edit ini)
+├── config.bat                ← hanya nama conda env
+├── jalan.bat                 ← launcher menu (Windows)
 ├── rov_sar_web/              ← Django project config
+│   ├── appconf.py            ← pembaca rov_sar.conf
 │   ├── settings.py
 │   ├── urls.py
 │   ├── asgi.py               ← ASGI (untuk WebSocket)
