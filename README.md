@@ -1,4 +1,4 @@
-# ROV SAR Detection — Django Web Edition (v.beta8.1f)
+# ROV SAR Detection — Django Web Edition (v11)
 
 Versi web-based dari aplikasi PyQt5 **ROV SAR Detection** (human body
 detection untuk search-and-rescue). Backend (Python/Django) jalan di laptop
@@ -15,6 +15,14 @@ yang bicara protokol TCP asli. **Validasi terhadap ROV sungguhan adalah
 langkah lapangan berikutnya** — yang belum pernah diuji di sini adalah stream
 RTSP dan socket telemetri dari perangkat keras yang nyata.
 
+**Riwayat versi terbaru:**
+- **v11**: urutan preprocessing mengikuti urutan sakelar dinyalakan, nomor
+  urutan tampil di sakelar, slider kedalaman HOP terkunci saat HOP mati atau
+  ikut ROV. Lihat `UPDATE_v11.md`.
+- **v10**: tampilan konsol lapangan ROSAKU, mode terang/gelap. Lihat
+  `UPDATE_v10.md`.
+- Sebelumnya: lihat `CHANGELOG.md`, `UPDATE_beta8.1c.md`, `UPDATE_beta8.1f.md`.
+
 ---
 
 ## Arsitektur
@@ -25,7 +33,7 @@ RTSP dan socket telemetri dari perangkat keras yang nyata.
    │                                                   │
    │   ┌─── Capture Thread (background) ─────────┐    │
 ROV│──►│  • RTSPReader (PyAV, UDP) via rov_camera  │   │
-   │   │  • HOP / CLAHE / DCP / WB enhancement      │   │
+   │   │  • HOP/CLAHE/DCP/WB (urutan = urutan nyala) │   │
    │   │  • YOLO v11 inference                       │   │
    │   │  • Update shared frame buffer              │   │
    │   └──────────────────────────────────────────┘    │
@@ -175,6 +183,7 @@ python3 tests/test_rov_telemetry.py   # ROV tiruan bicara protokol TCP asli
 python3 tests/test_rov_api.py         # gerbang unlock + token
 python3 tests/test_capture_rov.py     # routing PyAV, dedup, clamp depth
 python3 tests/test_source_switch.py   # ganti sumber runtime, pacing, stats
+python3 tests/test_v11_enhance_order.py  # urutan preprocessing (v11)
 ```
 
 `ROV_FAKE_WORKERS=1` menjalankan fake frame + GPS injector untuk test tanpa
@@ -210,7 +219,7 @@ rov_sar_web/
 │   ├── rov_worker.py         ← jembatan telemetri → state → WebSocket
 │   └── enhancement_utils.py  ← copy dari project lama (tidak diubah)
 ├── templates/detection/
-│   └── dashboard.html        ← UI konsol (v10)
+│   └── dashboard.html        ← UI konsol (v10, sakelar v11)
 └── static/detection/
     ├── css/dashboard.css     ← token warna terang/gelap, panel
     ├── css/controls.css      ← panel kendali wahana
@@ -227,15 +236,14 @@ rov_sar_web/
 
 ## UI Design
 
-UI dibuat meniru tampilan PyQt5 yang sudah ada:
+Sejak v10 tampilannya adalah konsol lapangan ROSAKU: header putih dengan
+logo, navy `#04184e`, kuning `#f5b700` hanya untuk "aktif/menyala", merah
+hanya untuk STOP. Ada mode terang dan gelap, font Barlow lokal (jalan tanpa
+internet), dan tata letak terpisah untuk desktop, tablet, dan HP. Detail di
+`UPDATE_v10.md`.
 
-- **Banner** di atas (copy `ROV_BANNER.jpg` ke `static/detection/img/`)
-- **3-kolom layout**: video (flex) | controls (280px) | GPS panel (400px)
-- **Palette warna**: light desktop-app theme, map dark navy (`#1c2e45`),
-  koordinat monospace warna `#003d80`
-- **Status bar** di paling bawah
-
-Layout otomatis stack vertikal di layar < 1100px (responsive untuk tablet/HP).
+Sakelar pemrosesan citra (v11) menampilkan nomor urutan proses di dalam
+bunderannya. Detail di `UPDATE_v11.md`.
 
 ## Perbedaan dengan PyQt5
 
