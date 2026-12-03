@@ -61,7 +61,7 @@ def batch_vars(label):
         return {}
     out = {}
     for line in m.group(1).split("\n"):
-        mm = re.match(r"\s*set (ROV_\w+)=(.*)", line)
+        mm = re.match(r'\s*set "?(ROV_\w+)=(.*?)"?\s*$', line)
         if mm:
             out[mm.group(1)] = mm.group(2).strip()
     return out
@@ -125,14 +125,31 @@ def main():
     check("Default RTSP aman (webcam, bukan URL salah)",
           s["rtsp"] == "0", s["rtsp"])
 
-    print("\n── config.bat ──")
+    print("\n── config.bat + rov_sar.conf ──")
     cfg = open(os.path.join(BASE, "config.bat"), encoding="utf-8").read()
-    perlu = ["CONDA_ENV", "MODEL_PATH", "VIDEO_UJI", "KAMERA_INDEX",
-             "GPS_PORT", "ROV_RTSP", "ROV_IP", "ROV_TOKEN", "FPS_CAP", "PORT"]
-    hilang = [k for k in perlu if f"set {k}=" not in cfg]
-    check("Semua kunci konfigurasi ada", not hilang, f"hilang: {hilang}")
+    check("config.bat memuat CONDA_ENV", "set CONDA_ENV=" in cfg)
+
+    import configparser
+    from rov_sar_web import appconf
+    cp = configparser.ConfigParser(interpolation=None,
+                                   inline_comment_prefixes=(";", "#"))
+    cp.read(os.path.join(BASE, "rov_sar.conf"), encoding="utf-8-sig")
+    hilang = [f"[{sec}] {k}" for sec, k, *_ in appconf.SCHEMA
+              if not cp.has_option(sec, k)]
+    check("Semua kunci SCHEMA tertulis di rov_sar.conf", not hilang,
+          f"hilang: {hilang}")
     check("Endpoint RTSP benar (bukan 192.168.8.8:554/live)",
-          "192.168.8.9:8554/stream" in cfg)
+          cp.get("rov", "rtsp", fallback="") == "rtsp://192.168.8.9:8554/stream")
+    check("Token di rov_sar.conf kosong (aman untuk di-commit)",
+          cp.get("rov", "token", fallback="") == "")
+
+    txt = open(os.path.join(BASE, "jalan.bat"), encoding="utf-8").read()
+    pakai = set(re.findall(r"%([A-Z_]+)%", txt))
+    tersedia = set(appconf.BAT_EXPORT) | {"CONDA_ENV", "OK", "PILIH", "SUB",
+                                          "TEMP"}
+    kurang = sorted(v for v in pakai - tersedia if not v.startswith("ROV_"))
+    check("Semua %VAR% di jalan.bat tersedia dari conf/config.bat", not kurang,
+          f"tidak ada sumbernya: {kurang}")
 
     passed = sum(1 for _, ok, _ in results if ok)
     print(f"\n{'='*52}\n{passed}/{len(results)} PASS")

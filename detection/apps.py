@@ -53,6 +53,15 @@ class DetectionConfig(AppConfig):
 
     def _start_workers(self):
         from .state import state
+
+        logger.info(f"Konfigurasi: {settings.ROV_CONF_PATH}")
+        if settings.ROV_MODE != "local":
+            logger.warning(
+                f"⚠️  mode = {settings.ROV_MODE} belum tersedia di versi ini, "
+                "berjalan sebagai local (semua diproses di mesin ini)"
+            )
+        self._apply_initial_control(state)
+
         # Test mode: fake worker yang inject frames + GPS tanpa cv2/torch
         if os.environ.get("ROV_FAKE_WORKERS") == "1":
             self._start_fake_workers()
@@ -109,8 +118,24 @@ class DetectionConfig(AppConfig):
                 "(set ROV_TELEMETRY_ENABLED=1 untuk mengaktifkan)"
             )
 
-        # Set default control state dari settings
+
+    @staticmethod
+    def _apply_initial_control(state):
+        """Sakelar preprocessing awal dari [preprocessing] urutan_awal."""
+        from .state import ENHANCE_FIELDS
+        method_to_field = {m: f for f, m in ENHANCE_FIELDS.items()}
+        order = list(getattr(settings, "ROV_DEFAULT_ENHANCE_ORDER", ["hop"]))
+        # Matikan semua dulu, lalu nyalakan satu per satu supaya
+        # state.enhance_order mengikuti urutan di conf.
+        state.update_control(**{f: False for f in ENHANCE_FIELDS})
+        for m in order:
+            state.update_control(**{method_to_field[m]: True})
         state.update_control(hop_depth=settings.ROV_DEFAULT_HOP_DEPTH)
+        logger.info(
+            "Preprocessing awal: "
+            + (" → ".join(order) if order else "(semua mati)")
+            + f", kedalaman HOP {settings.ROV_DEFAULT_HOP_DEPTH} m"
+        )
 
     def _start_fake_workers(self):
         """Fake workers untuk testing async MJPEG + broadcast tanpa hardware.

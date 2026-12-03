@@ -1,11 +1,14 @@
 @echo off
-setlocal EnableDelayedExpansion
+REM  Tanpa EnableDelayedExpansion: tanda ! di token atau path dari
+REM  rov_sar.conf akan hilang kalau delayed expansion menyala.
+setlocal
 title ROV SAR Detection - Web
 
 REM ===========================================================================
 REM  ROV SAR Detection - launcher
 REM
-REM  Edit config.bat dulu, lalu jalankan file ini dengan klik dua kali.
+REM  Edit rov_sar.conf dulu (dan nama conda env di config.bat),
+REM  lalu jalankan file ini dengan klik dua kali.
 REM ===========================================================================
 
 cd /d "%~dp0"
@@ -27,7 +30,39 @@ if not exist "config.bat" (
     exit /b 1
 )
 
-call config.bat
+call "%~dp0config.bat"
+
+if not exist "rov_sar.conf" (
+    echo.
+    echo  [X] rov_sar.conf tidak ketemu di folder ini.
+    echo.
+    pause
+    exit /b 1
+)
+
+REM --- Baca rov_sar.conf -----------------------------------------------------
+REM  Python yang membaca conf, jadi conda harus aktif dulu. Hasilnya baris
+REM  NAMA=nilai (MODEL_PATH, VIDEO_UJI, PORT, ...) yang dipakai menu di bawah.
+call :AKTIFKAN
+if "%OK%"=="0" exit /b 1
+python -m rov_sar_web.appconf bat > "%TEMP%\rov_sar_conf.txt"
+if errorlevel 1 (
+    echo.
+    echo  [X] rov_sar.conf tidak bisa dibaca. Pesan di atas menyebut letak salahnya.
+    echo.
+    pause
+    exit /b 1
+)
+for /f "usebackq delims=" %%L in ("%TEMP%\rov_sar_conf.txt") do set "%%L"
+del "%TEMP%\rov_sar_conf.txt" >nul 2>&1
+
+if /i not "%MODE%"=="local" (
+    echo.
+    echo  [!] mode = %MODE% di rov_sar.conf belum tersedia di versi ini.
+    echo      Aplikasi tetap berjalan sebagai local.
+    echo.
+    pause
+)
 
 :MENU
 cls
@@ -121,7 +156,7 @@ if not exist "%MODEL_PATH%" (
     echo      %MODEL_PATH%
     echo.
     echo      Video akan tetap jalan, tapi TIDAK ADA DETEKSI.
-    echo      Betulkan MODEL_PATH di config.bat.
+    echo      Betulkan [model] path di rov_sar.conf.
     echo.
     pause
 )
@@ -160,7 +195,7 @@ if not exist "%VIDEO_UJI%" (
     echo  [X] Video tidak ketemu di:
     echo      %VIDEO_UJI%
     echo.
-    echo      Betulkan VIDEO_UJI di config.bat.
+    echo      Betulkan [video] video_uji di rov_sar.conf.
     echo.
     pause
     goto MENU
@@ -175,11 +210,11 @@ echo  Depth manual (mulai 2-3 m). Kalau HOP dimatikan, deteksi akan jelek
 echo  bukan karena modelnya buruk, tapi karena input tidak cocok dengan
 echo  distribusi training.
 echo.
-set ROV_RTSP_URL=%VIDEO_UJI%
-set ROV_MODEL_PATH=%MODEL_PATH%
-set ROV_GPS_PORT=%GPS_PORT%
-set ROV_GPS_BAUD=%GPS_BAUD%
-set ROV_PROCESS_FPS=%FPS_CAP%
+set "ROV_RTSP_URL=%VIDEO_UJI%"
+set "ROV_MODEL_PATH=%MODEL_PATH%"
+set "ROV_GPS_PORT=%GPS_PORT%"
+set "ROV_GPS_BAUD=%GPS_BAUD%"
+set "ROV_PROCESS_FPS=%FPS_CAP%"
 python manage.py runserver 0.0.0.0:%PORT% --noreload
 echo.
 pause
@@ -199,11 +234,11 @@ echo  Kalau ini OBS Virtual Camera, nyalakan dulu "Start Virtual Camera" di OBS.
 echo.
 echo  Sumber bisa diganti dari dropdown di halaman web tanpa restart.
 echo.
-set ROV_RTSP_URL=%KAMERA_INDEX%
-set ROV_MODEL_PATH=%MODEL_PATH%
-set ROV_GPS_PORT=%GPS_PORT%
-set ROV_GPS_BAUD=%GPS_BAUD%
-set ROV_PROCESS_FPS=%FPS_CAP%
+set "ROV_RTSP_URL=%KAMERA_INDEX%"
+set "ROV_MODEL_PATH=%MODEL_PATH%"
+set "ROV_GPS_PORT=%GPS_PORT%"
+set "ROV_GPS_BAUD=%GPS_BAUD%"
+set "ROV_PROCESS_FPS=%FPS_CAP%"
 python manage.py runserver 0.0.0.0:%PORT% --noreload
 echo.
 pause
@@ -225,19 +260,19 @@ echo  ROV butuh waktu boot lama - pada uji tercatat sekitar 146 detik.
 echo  Sabar sebelum menyimpulkan gagal.
 echo.
 if "%ROV_TOKEN%"=="" (
-    echo  [!] ROV_TOKEN kosong. Kontrol ROV tidak dilindungi token.
+    echo  [!] [rov] token di rov_sar.conf kosong. Kontrol ROV tidak dilindungi token.
     echo      Siapa pun di WiFi ROV bisa menyalakan lampu / depth hold.
     echo      Aman untuk kolam tertutup, TIDAK untuk lapangan terbuka.
     echo.
 )
-set ROV_RTSP_URL=%ROV_RTSP%
-set ROV_MODEL_PATH=%MODEL_PATH%
-set ROV_GPS_PORT=%GPS_PORT%
-set ROV_GPS_BAUD=%GPS_BAUD%
+set "ROV_RTSP_URL=%ROV_RTSP%"
+set "ROV_MODEL_PATH=%MODEL_PATH%"
+set "ROV_GPS_PORT=%GPS_PORT%"
+set "ROV_GPS_BAUD=%GPS_BAUD%"
 set ROV_TELEMETRY_ENABLED=1
-set ROV_HOST=%ROV_IP%
-set ROV_CONTROL_TOKEN=%ROV_TOKEN%
-set ROV_PROCESS_FPS=%FPS_CAP%
+set "ROV_HOST=%ROV_IP%"
+set "ROV_CONTROL_TOKEN=%ROV_TOKEN%"
+set "ROV_PROCESS_FPS=%FPS_CAP%"
 python manage.py runserver 0.0.0.0:%PORT% --noreload
 echo.
 pause
@@ -270,6 +305,9 @@ if exist "%MODEL_PATH%" (
     echo  Path      : %MODEL_PATH%
 )
 echo.
+echo  === rov_sar.conf (nilai yang terpakai) ===
+python -m rov_sar_web.appconf show
+echo.
 pause
 goto MENU
 
@@ -281,7 +319,7 @@ call :AKTIFKAN
 if "%OK%"=="0" goto MENU
 echo.
 echo  Mendeteksi sumber video yang tersedia...
-echo  Angka di kolom kanan adalah index yang dipakai KAMERA_INDEX di config.bat.
+echo  Angka di kolom kanan adalah index untuk [video] kamera_index di rov_sar.conf.
 echo.
 python -c "from detection import rov_camera; [print(' ', l, '->', s) for l, s in rov_camera.list_sources()]"
 echo.

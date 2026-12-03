@@ -101,39 +101,50 @@ environment Python lama yang work, sebaiknya pakai itu saja, tinggal tambah:
 pip install Django==5.0.* channels==4.* pyserial
 ```
 
-### 2. Konfigurasi
+### 2. Konfigurasi: `rov_sar.conf`
 
-Edit `rov_sar_web/settings.py` di bagian bawah, atau pakai environment variables:
+Semua pengaturan ada di **`rov_sar.conf`** (sebelah `manage.py`). Edit dengan
+Notepad; setiap kunci diberi komentar di file itu.
 
-Linux/Mac:
+| Bagian | Isi |
+|---|---|
+| `[umum]` | `mode`: sekarang baru `local`. `edge`/`server` (deteksi di PC server) menyusul |
+| `[model]` | `path` file YOLO. Tidak ikut Git, dikirim manual |
+| `[preprocessing]` | `urutan_awal` sakelar saat start (mis. `hop` atau `dehaze, hop`), `hop_depth` |
+| `[video]` | `sumber` (kalau tanpa jalan.bat), `video_uji`, `kamera_index`, `fps_cap` |
+| `[rov]` | `rtsp`, `ip`, `port`, `telemetri`, `token` |
+| `[gps]` | `port` (`AUTO`/`DUMMY`/`COM4`), `baud` |
+| `[waypoint]`, `[web]`, `[log]` | jarak waypoint, port dashboard, level log |
+
+Cek nilai yang benar-benar terpakai beserta asalnya:
+
 ```bash
-export ROV_RTSP_URL="rtsp://192.168.8.9:8554/stream"   # atau index kamera "0"
-export ROV_MODEL_PATH="/path/lengkap/ke/best.pt"
-export ROV_GPS_PORT="/dev/ttyUSB0"                     # atau "DUMMY"
-export ROV_GPS_BAUD="9600"
-export ROV_TELEMETRY_ENABLED="1"                       # nyalakan telemetri ROV
+python -m rov_sar_web.appconf show
 ```
 
-Windows (CMD):
-```bat
-set ROV_RTSP_URL=rtsp://192.168.8.9:8554/stream
-set ROV_MODEL_PATH=C:\RISET\Human_Body_Detection\runs\detect\rov_small_yolo11s_720_datatrain_hopv2\weights\best.pt
-set ROV_GPS_PORT=COM7
-set ROV_GPS_BAUD=9600
-set ROV_TELEMETRY_ENABLED=1
-```
+Aturan yang perlu diingat:
 
-| Variable | Default | Keterangan |
-|---|---|---|
-| `ROV_RTSP_URL` | `0` | `rtsp://…` → PyAV; `"0"`/`"1"` → webcam; path → file video |
-| `ROV_MODEL_PATH` | `runs/detect/…/best.pt` | Pakai path ABSOLUT kalau ragu |
-| `ROV_GPS_PORT` | `DUMMY` | COM port, atau `DUMMY` untuk simulasi |
-| `ROV_HOST` / `ROV_PORT` | `192.168.8.9` / `6666` | Telemetri ROV |
-| `ROV_TELEMETRY_ENABLED` | `0` | **Default MATI.** Set `1` saat ROV tersedia |
-| `ROV_CONTROL_TOKEN` | *(kosong)* | Token kontrol ROV — lihat catatan keamanan |
-| `ROV_FAKE_WORKERS` | *(kosong)* | `1` = mode uji tanpa hardware sama sekali |
-| `ROV_PROCESS_FPS` | `30` | Plafon laju proses (`0` = tanpa batas) |
-| `ROV_LOG_LEVEL` | `INFO` | `DEBUG` untuk log lebih rinci |
+- **Prioritas:** environment variable → `rov_sar.conf` → default di kode.
+  Env var dengan nama lama (`ROV_MODEL_PATH`, `ROV_RTSP_URL`, ...) tetap
+  berlaku dan menang atas conf. Itu yang dipakai menu `jalan.bat` untuk
+  memilih sumber video.
+- **Path relatif di conf** dihitung dari folder `rov_sar.conf`, bukan dari
+  folder tempat perintah dijalankan.
+- **Nilai salah** membuat aplikasi berhenti dengan pesan yang menyebut
+  letaknya, misalnya `rov_sar.conf [preprocessing] hop_depth: nilai '9' tidak
+  valid (harus 1-7)`.
+- Conf lain bisa dipakai dengan env `ROV_CONF=D:\lain
+ov_sar.conf`.
+- `rov_sar.conf` ikut di Git. **Jangan commit kalau `[rov] token` sudah diisi.**
+- `config.bat` sekarang hanya berisi `CONDA_ENV`.
+
+Env var yang tidak ada padanannya di conf:
+
+| Variable | Keterangan |
+|---|---|
+| `ROV_FAKE_WORKERS=1` | Mode uji tanpa hardware sama sekali |
+| `ROV_AUTOSTART_WORKERS=0` | Jangan nyalakan worker (dipakai test) |
+| `ROV_CONF` | Lokasi conf lain |
 
 **Kenapa `ROV_TELEMETRY_ENABLED` default mati:** tanpa ROV di jaringan,
 `RovTelemetry` akan mencoba menyambung tiap 2 detik dan membanjiri log dengan
@@ -296,7 +307,8 @@ Dua lapis penjagaan:
    perintah ditolak dengan HTTP 409 selama flag itu False. Klien tidak bisa
    melewatinya dengan mengirim request langsung.
 
-2. **Token.** Set `ROV_CONTROL_TOKEN` ke string acak, lalu setiap perintah
+2. **Token.** Isi `[rov] token` di `rov_sar.conf` (atau env `ROV_CONTROL_TOKEN`)
+   dengan string acak, lalu setiap perintah
    harus membawa header `X-ROV-Token`. Kosong = tanpa token, cukup untuk uji
    kolam tertutup, **jangan untuk lapangan terbuka**.
 
@@ -366,8 +378,9 @@ Cek IP laptop dengan `ipconfig`, lalu buka `http://192.168.x.x:8000` dari HP.
 
 ## Cara tercepat: jalan.bat
 
-Windows saja. Edit `config.bat` sekali (path model, path video, index kamera),
-lalu klik dua kali `jalan.bat`:
+Windows saja. Edit `rov_sar.conf` sekali (path model, path video, index
+kamera) dan nama conda env di `config.bat`, lalu jalankan `jalan.bat` dari
+Anaconda Prompt (atau klik dua kali kalau conda sudah di PATH):
 
 ```
   [1]  Uji tanpa hardware        (mode FAKE)
@@ -382,12 +395,13 @@ lalu klik dua kali `jalan.bat`:
 ```
 
 Menu [5] menjalankan inferensi sungguhan lalu melaporkan device dan VRAM —
-itu cara paling langsung menjawab "pakai CUDA atau tidak".
+itu cara paling langsung menjawab "pakai CUDA atau tidak". Menu ini juga
+menampilkan semua nilai `rov_sar.conf` yang terpakai.
 
 Menu [7] menjalankan modul secara mandiri tanpa Django, untuk memisahkan
 "hardware bermasalah" dari "aplikasi bermasalah" saat di lapangan.
 
-Kalau lebih suka manual, env var-nya ada di bawah.
+Kalau lebih suka manual: `python manage.py runserver 0.0.0.0:8000 --noreload` juga membaca `rov_sar.conf`.
 
 ---
 

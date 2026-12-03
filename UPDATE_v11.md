@@ -44,3 +44,38 @@ v10.
 Model `..._hopv2` dilatih di data yang hanya di-HOP. Urutan atau kombinasi
 lain membuat input berbeda dari data training. Catat urutan yang dipakai
 saat membandingkan hasil deteksi.
+
+---
+
+# v11 (lanjutan): Konfigurasi pindah ke `rov_sar.conf`
+
+Perilaku dashboard tidak berubah. Yang berubah hanya tempat pengaturan.
+
+- **`rov_sar.conf`** (format INI, edit dengan Notepad) memuat semua
+  pengaturan: mode, model, preprocessing awal, video, ROV, GPS, waypoint,
+  port web, dan level log. `config.bat` sekarang hanya berisi `CONDA_ENV`.
+  `config.example.bat` dihapus.
+- **Terbaca walau tanpa `jalan.bat`.** `settings.py` membaca conf langsung,
+  jadi `python manage.py runserver` dari folder mana pun tetap memakai model
+  yang benar. Sebelumnya fallback-nya path relatif yang tidak ketemu.
+- **Prioritas:** env var → conf → default. Env var lama tetap berlaku.
+- **`[preprocessing] urutan_awal`** menentukan sakelar yang menyala saat
+  start, berurutan (mis. `dehaze, hop`).
+- **`[umum] mode`** disiapkan untuk `edge`/`server` (deteksi di PC server).
+  Untuk sekarang selain `local` hanya memunculkan peringatan.
+- **Nilai salah** menghentikan aplikasi dengan pesan yang menyebut file,
+  bagian, dan kunci.
+- **`python -m rov_sar_web.appconf show`** menampilkan nilai yang terpakai
+  dan asalnya (env/conf/default). Juga tampil di menu [5] `jalan.bat`.
+- **`jalan.bat`**: membaca conf lewat Python setelah conda aktif, tanpa
+  delayed expansion, dan semua `set` diberi kutip, sehingga token berisi
+  `! % & ^` tidak rusak. Conda sekarang diaktifkan sekali di awal; kalau gagal,
+  launcher berhenti dengan petunjuk (jalankan dari Anaconda Prompt).
+
+## File
+
+- Baru: `rov_sar.conf`, `rov_sar_web/appconf.py`, `tests/test_appconf.py`
+  (25 uji).
+- Diubah: `rov_sar_web/settings.py`, `detection/apps.py`, `jalan.bat`,
+  `config.bat`, `tests/test_batch_env.py` (21 uji), `.gitattributes`
+  (`*.conf` CRLF), README.
