@@ -146,7 +146,7 @@ def main():
     txt = open(os.path.join(BASE, "jalan.bat"), encoding="utf-8").read()
     pakai = set(re.findall(r"%([A-Z_]+)%", txt))
     tersedia = set(appconf.BAT_EXPORT) | {"CONDA_ENV", "OK", "PILIH", "SUB",
-                                          "TEMP"}
+                                          "TEMP", "MENUNYA"}
     kurang = sorted(v for v in pakai - tersedia if not v.startswith("ROV_"))
     check("Semua %VAR% di jalan.bat tersedia dari conf/config.bat", not kurang,
           f"tidak ada sumbernya: {kurang}")

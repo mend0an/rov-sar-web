@@ -79,3 +79,51 @@ Perilaku dashboard tidak berubah. Yang berubah hanya tempat pengaturan.
 - Diubah: `rov_sar_web/settings.py`, `detection/apps.py`, `jalan.bat`,
   `config.bat`, `tests/test_batch_env.py` (21 uji), `.gitattributes`
   (`*.conf` CRLF), README.
+
+---
+
+# v11 (lanjutan): Mode uji coba edge / server
+
+Opsional. **Default tetap `mode = local`**, perilakunya tidak berubah dan
+tidak ada koneksi keluar. Kalau fitur ini tidak dipakai, biarkan saja.
+
+- **`mode = server`** (PC server): hanya memuat YOLO di GPU (`[model]
+  device`) dan melayani `POST /api/infer` + `GET /api/infer/status`, dengan
+  kunci `[server] kunci`. Kamera, GPS, ROV tidak dinyalakan. Model dipanaskan
+  saat start supaya frame pertama tidak tertahan.
+- **`mode = edge`** (laptop): video, kontrol ROV, GPS tetap lokal. Frame
+  dikirim ke server (`[edge] kirim_fps`, `kirim_lebar`, `kualitas_jpeg`,
+  `paralel`), kotak yang kembali digambar di video lokal. Dashboard tidak
+  berubah; baris performa menyebut `@server` / `lokal, server putus` /
+  `tanpa deteksi`.
+- **Server putus** lebih dari `batas_putus_detik`: deteksi pindah ke model
+  laptop (`kalau_putus = local`) atau berhenti (`none`), dan kembali ke
+  server otomatis.
+- **`[edge] preprocessing_di`**: `edge` (video tetap menampilkan hasil
+  preprocessing) atau `server` (video mentah, laptop lebih ringan).
+- Waypoint deteksi memakai posisi GPS saat frame diambil.
+- `jalan.bat`: di `mode = server` muncul menu khusus server (jalankan, cek
+  environment, firewall).
+- Kanal memakai HTTP POST (paket `requests` yang sudah ada), bukan relay
+  video H.264 seperti rencana awal: berlaku untuk semua sumber (ROV, webcam,
+  file), tidak butuh software tambahan, dan bandwidth bisa diatur. Terukur
+  pada foto berisi orang, 640 px / kualitas 75: 44 KB per frame, yaitu
+  2,9 Mbps di 8 fps dan 3,6 Mbps di 10 fps.
+
+## Hasil uji di satu laptop (RTX 5070 Laptop, model rov_sar_dataset_v3)
+
+- Edge 24,6 fps, server mendeteksi 8 frame/s, bolak-balik ~50 ms
+  (inferensi server ~41 ms, kedua proses berbagi satu GPU).
+- Server dimatikan → fallback lokal dalam ~3 s, video tetap ~23 fps.
+  Server dinyalakan lagi → kembali ke server sendiri.
+- Mode local dengan conf asli: tanpa koneksi ke server, deteksi lokal
+  seperti sebelumnya.
+- `tests/test_v11_remote.py`: 24 uji (server tiruan sungguhan di proses
+  terpisah).
+
+## File
+
+- Baru: `detection/inference.py`, `tests/test_v11_remote.py`.
+- Diubah: `detection/capture.py`, `detection/apps.py`, `detection/views.py`,
+  `detection/urls.py`, `rov_sar_web/appconf.py`, `rov_sar_web/settings.py`,
+  `rov_sar.conf`, `jalan.bat`, `tests/test_batch_env.py`, README.

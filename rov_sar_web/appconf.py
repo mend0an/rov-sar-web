@@ -44,6 +44,19 @@ SCHEMA = [
 
     ("model", "path", "ROV_MODEL_PATH",
      "runs/detect/rov_small_yolo11s_720_datatrain_hopv2/weights/best.pt", "path"),
+    ("model", "device", "ROV_DEVICE", "auto", "device"),
+
+    ("server", "host", "ROV_SERVER_HOST", "127.0.0.1", "str"),
+    ("server", "port", "ROV_SERVER_PORT", "8001", "int"),
+    ("server", "kunci", "ROV_SERVER_KEY", "", "str"),
+    ("server", "kalau_putus", None, "local", "fallback"),
+    ("server", "batas_putus_detik", None, "3", "float"),
+
+    ("edge", "preprocessing_di", None, "edge", "where"),
+    ("edge", "kirim_fps", None, "10", "float"),
+    ("edge", "kirim_lebar", None, "640", "int"),
+    ("edge", "kualitas_jpeg", None, "75", "int"),
+    ("edge", "paralel", None, "2", "int"),
 
     ("preprocessing", "urutan_awal", None, "hop", "order"),
     ("preprocessing", "hop_depth", "ROV_DEFAULT_HOP_DEPTH", "1", "depth"),
@@ -61,6 +74,9 @@ SCHEMA = [
 BAT_EXPORT = {
     "MODE": ("umum", "mode"),
     "MODEL_PATH": ("model", "path"),
+    "DEVICE": ("model", "device"),
+    "SERVER_HOST": ("server", "host"),
+    "SERVER_PORT": ("server", "port"),
     "VIDEO_UJI": ("video", "video_uji"),
     "KAMERA_INDEX": ("video", "kamera_index"),
     "FPS_CAP": ("video", "fps_cap"),
@@ -125,6 +141,17 @@ def _convert(raw: str, typ: str, where: str, conf_dir):
             if not 1 <= d <= 7:
                 raise ValueError("harus 1-7")
             return d
+        if typ == "device":
+            v = raw.lower()
+            if v in ("auto", "cpu", "cuda") or (v.startswith("cuda:") and v[5:].isdigit()):
+                return v
+            raise ValueError("pilihan: auto, cpu, cuda:0, cuda:1, ...")
+        if typ in ("fallback", "where"):
+            v = raw.lower()
+            ok = ("local", "none") if typ == "fallback" else ("edge", "server")
+            if v not in ok:
+                raise ValueError(f"pilihan: {', '.join(ok)}")
+            return v
         if typ == "order":
             out = []
             for part in raw.replace(",", " ").split():

@@ -54,11 +54,19 @@ class DetectionConfig(AppConfig):
     def _start_workers(self):
         from .state import state
 
-        logger.info(f"Konfigurasi: {settings.ROV_CONF_PATH}")
-        if settings.ROV_MODE != "local":
-            logger.warning(
-                f"⚠️  mode = {settings.ROV_MODE} belum tersedia di versi ini, "
-                "berjalan sebagai local (semua diproses di mesin ini)"
+        logger.info(f"Konfigurasi: {settings.ROV_CONF_PATH} (mode = {settings.ROV_MODE})")
+
+        if settings.ROV_MODE == "server":
+            self._start_inference_server()
+            return
+
+        if settings.ROV_MODE == "edge":
+            key_note = "dengan kunci" if settings.ROV_SERVER_KEY else "TANPA kunci"
+            logger.info(
+                f"Deteksi dilempar ke server {settings.ROV_SERVER_HOST}:"
+                f"{settings.ROV_SERVER_PORT} ({key_note}), preprocessing di "
+                f"{settings.ROV_EDGE_PREPROCESS_AT}, kalau putus: "
+                f"{settings.ROV_SERVER_FALLBACK}"
             )
         self._apply_initial_control(state)
 
@@ -88,11 +96,29 @@ class DetectionConfig(AppConfig):
         except Exception as e:
             logger.warning(f"Enumerasi kamera gagal: {e}")
 
+        remote = None
+        if settings.ROV_MODE == "edge":
+            from .inference import RemoteDetector
+            remote = RemoteDetector(
+                host=settings.ROV_SERVER_HOST,
+                port=settings.ROV_SERVER_PORT,
+                key=settings.ROV_SERVER_KEY,
+                send_fps=settings.ROV_EDGE_SEND_FPS,
+                send_width=settings.ROV_EDGE_SEND_WIDTH,
+                jpeg_quality=settings.ROV_EDGE_JPEG_QUALITY,
+                parallel=settings.ROV_EDGE_PARALLEL,
+                batas_putus_s=settings.ROV_SERVER_TIMEOUT_S,
+            )
+
         capture = CaptureWorker(
             source=settings.ROV_RTSP_URL,
             model_path=settings.ROV_MODEL_PATH,
             auto_wp_min_dist=settings.ROV_AUTO_WAYPOINT_MIN_DIST_M,
             process_fps=getattr(settings, "ROV_PROCESS_FPS", 30.0),
+            device=settings.ROV_DEVICE,
+            remote=remote,
+            fallback=settings.ROV_SERVER_FALLBACK,
+            preprocess_at=settings.ROV_EDGE_PREPROCESS_AT,
         )
         capture.start()
         state.capture_worker = capture
@@ -118,6 +144,22 @@ class DetectionConfig(AppConfig):
                 "(set ROV_TELEMETRY_ENABLED=1 untuk mengaktifkan)"
             )
 
+
+    @staticmethod
+    def _start_inference_server():
+        """mode = server: hanya model YOLO. Tanpa kamera, GPS, maupun ROV."""
+        from . import inference
+        engine = inference.InferenceEngine(settings.ROV_MODEL_PATH,
+                                           settings.ROV_DEVICE)
+        engine.load()
+        inference.SERVER_ENGINE = engine
+        if not settings.ROV_SERVER_KEY:
+            logger.warning(
+                "⚠️  [server] kunci kosong: siapa pun yang bisa menjangkau "
+                "server ini bisa memakai GPU-nya. Isi kunci kalau server "
+                "terbuka di luar Tailscale/VPN."
+            )
+        logger.info("Menunggu frame dari edge di POST /api/infer")
 
     @staticmethod
     def _apply_initial_control(state):

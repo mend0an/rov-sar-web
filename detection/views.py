@@ -846,3 +846,64 @@ def api_export_gpx(request):
     response = HttpResponse(gpx_content, content_type="application/gpx+xml")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
+
+
+# ─── Server deteksi (mode = server) ─────────────────────────────────────
+# Dipanggil oleh laptop (mode = edge) lewat inference.RemoteDetector.
+# Sengaja view sinkron: Django menjalankannya di thread pool, jadi beberapa
+# request dari edge bisa diterima paralel, dan inferensinya digilir oleh
+# kunci di InferenceEngine.
+def _infer_engine_or_error(request):
+    import hmac
+    from django.conf import settings
+    from . import inference
+
+    if settings.ROV_MODE != "server":
+        return None, JsonResponse(
+            {"ok": False, "error": "mesin ini bukan server deteksi (mode != server)"},
+            status=404)
+    key = settings.ROV_SERVER_KEY or ""
+    given = request.headers.get("X-ROV-Key", "")
+    if key and not hmac.compare_digest(given.encode(), key.encode()):
+        return None, JsonResponse({"ok": False, "error": "kunci salah"}, status=403)
+    engine = inference.SERVER_ENGINE
+    if engine is None:
+        return None, JsonResponse(
+            {"ok": False, "error": "server deteksi belum siap"}, status=503)
+    return engine, None
+
+
+@require_http_methods(["GET"])
+def api_infer_status(request):
+    engine, err = _infer_engine_or_error(request)
+    if err is not None:
+        return err
+    return JsonResponse(engine.status())
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def api_infer(request):
+    engine, err = _infer_engine_or_error(request)
+    if err is not None:
+        return err
+    try:
+        enh = json.loads(request.headers.get("X-Enhance") or "{}")
+        order = [m for m in enh.get("order", [])
+                 if m in ("hop", "clahe", "dehaze", "wb")]
+        depth = int(enh.get("hop_depth", 1))
+        if not 1 <= depth <= 7:
+            raise ValueError("hop_depth harus 1-7")
+    except (ValueError, TypeError, json.JSONDecodeError) as e:
+        return JsonResponse({"ok": False, "error": f"X-Enhance: {e}"}, status=400)
+    if not request.body:
+        return JsonResponse({"ok": False, "error": "body kosong (butuh JPEG)"}, status=400)
+    try:
+        out = engine.infer_jpeg(request.body, order, depth)
+    except ValueError as e:
+        return JsonResponse({"ok": False, "error": str(e)}, status=400)
+    except Exception as e:
+        return JsonResponse({"ok": False, "error": str(e)}, status=503)
+    out["ok"] = True
+    out["id"] = request.headers.get("X-Frame-Id")
+    return JsonResponse(out)

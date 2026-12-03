@@ -26,6 +26,13 @@ Detection waypoint debounce:
     Ini mencegah spam waypoint saat objek terdeteksi terus-menerus
     (misalnya tubuh/objek SAR terlihat 10 detik = 1 waypoint, bukan 200).
 
+Deteksi jarak jauh (mode edge):
+    Kalau `remote` (inference.RemoteDetector) diberikan, YOLO tidak jalan di
+    sini: frame dikirim ke PC server dan kotak yang kembali digambar di frame
+    lokal. Kalau server putus lebih dari batas_putus_detik, deteksi pindah ke
+    model lokal (fallback = "local") atau berhenti (fallback = "none").
+    Video dan kontrol ROV tidak pernah bergantung pada server.
+
 Reconnect:
     RTSPReader sudah reconnect sendiri dengan backoff di thread internalnya,
     jadi read() yang gagal untuk RTSP TIDAK langsung memicu re-open — itu
@@ -42,6 +49,7 @@ import numpy as np
 
 from . import enhancement_utils as eu
 from . import rov_camera
+from .inference import apply_enhancements, draw_boxes, load_model
 from .state import state, broadcast, gps_fix_is_fresh
 
 logger = logging.getLogger(__name__)
@@ -61,11 +69,24 @@ class CaptureWorker(threading.Thread):
 
     def __init__(self, source, model_path: str,
                  auto_wp_min_dist: float = 5.0,
-                 process_fps: float = 0.0):
+                 process_fps: float = 0.0,
+                 device: str = "auto",
+                 remote=None,
+                 fallback: str = "local",
+                 preprocess_at: str = "edge"):
         super().__init__(daemon=True, name="CaptureWorker")
         self.source = source            # str RTSP URL, index kamera, atau path
         self.model_path = model_path
         self.auto_wp_min_dist = auto_wp_min_dist
+        self.device_req = device
+
+        # Mode edge. remote None = mode local (YOLO di mesin ini).
+        self._remote = remote
+        self.fallback = fallback            # "local" | "none"
+        self.preprocess_at = preprocess_at  # "edge" | "server"
+        self.detector = "local"             # local | server | fallback | none | off
+        if remote is not None:
+            remote.on_result = self._on_remote_result
 
         # Pacing. Versi desktop memakai QTimer 30 ms (plafon ~33 fps); loop di
         # sini tanpa pacing akan memproses secepat GPU sanggup, yang justru
@@ -101,7 +122,9 @@ class CaptureWorker(threading.Thread):
         self._fps_t0      = time.time()
         self._fps_n       = 0
 
-        # Debounce state untuk detection waypoint
+        # Debounce state untuk detection waypoint. Dikunci karena di mode
+        # edge hasil server datang dari thread RemoteDetector.
+        self._wp_lock = threading.Lock()
         self._last_detect_wp_time = 0.0
         self._last_detect_wp_pos  = None    # (lat, lon)
 
@@ -118,14 +141,29 @@ class CaptureWorker(threading.Thread):
             self._pending_source = spec
 
     def get_stats(self) -> dict:
+        remote = self._remote.stats() if self._remote is not None else None
         with self._stats_lock:
+            device, infer_ms = self.device, self.infer_ms
+            # Baris performa di dashboard menampilkan `device` apa adanya:
+            # di mode edge field ini menjelaskan siapa yang mendeteksi.
+            if remote is not None:
+                if self.detector == "server":
+                    device = f"{remote['server_device']} @server"
+                    infer_ms = remote["rtt_ms"]
+                elif self.detector == "fallback":
+                    device = f"{self.device} (lokal, server putus)"
+                elif self.detector == "none":
+                    device = "tanpa deteksi (server putus)"
+                    infer_ms = 0.0
             return {
-                "device": self.device,
+                "device": device,
+                "detector": self.detector,
+                "remote": remote,
                 "model_loaded": self.model_loaded,
                 "model_error": self.model_error,
                 "source_error": self.source_error,
                 "process_fps": round(self.proc_fps, 1),
-                "infer_ms": round(self.infer_ms, 1),
+                "infer_ms": round(infer_ms, 1),
                 "enhance_ms": round(self.enhance_ms, 1),
                 "encode_ms": round(self.encode_ms, 1),
                 "fps_cap": self.process_fps or None,
@@ -209,22 +247,19 @@ class CaptureWorker(threading.Thread):
 
     def _init_model(self):
         """Lazy import & load YOLO model."""
+        if self._remote is not None and self.fallback == "none":
+            # Mode edge tanpa fallback: GPU laptop tidak perlu dipakai.
+            with self._stats_lock:
+                self.device = "n/a"
+                self.model_loaded = False
+                self.model_error = None
+            logger.info("Model lokal tidak dimuat (mode edge, kalau_putus = none)")
+            return
         try:
-            import torch
-            from ultralytics import YOLO
-
-            self._model = YOLO(self.model_path)
-
-            # Ultralytics memuat bobot ke CPU dan baru memindahkannya ke GPU
-            # saat inferensi pertama. Pemindahan dilakukan eksplisit di sini
-            # supaya device-nya pasti dan bisa dilaporkan sejak awal — kalau
-            # tidak, laporan device akan bilang "cpu" padahal nanti jalan di
-            # GPU, dan itu menyesatkan.
-            if torch.cuda.is_available():
-                self._model.to("cuda")
-                dev = f"cuda:0 ({torch.cuda.get_device_name(0)})"
-            else:
-                dev = "cpu"
+            # Device ditentukan [model] device (auto → cuda:0 kalau ada GPU).
+            # load_model memindahkan bobot ke GPU secara eksplisit supaya
+            # device yang dilaporkan sejak awal memang device yang dipakai.
+            self._model, dev = load_model(self.model_path, self.device_req)
 
             with self._stats_lock:
                 self.device = dev
@@ -349,15 +384,40 @@ class CaptureWorker(threading.Thread):
 
         # Urutan = urutan sakelar dinyalakan operator (state.enhance_order),
         # bukan urutan tetap. YOLO selalu sesudah semua preprocessing.
-        for method in ctrl["enhance_order"]:
-            if not ctrl.get(f"{method}_enabled"):
-                continue
-            try:
-                out = self._apply_enhancement(method, out, ctrl)
-            except Exception as e:
-                logger.debug(f"{method.upper()} error: {e}")
+        order = [m for m in ctrl["enhance_order"] if ctrl.get(f"{m}_enabled")]
+        remote = self._remote
+        pre_local = remote is None or self.preprocess_at == "edge"
+        if pre_local and order:
+            out, _ = apply_enhancements(out, order, ctrl["hop_depth"],
+                                        self._hop_coeffs)
 
-        if ctrl["yolo_enabled"] and self._model is not None:
+        if not ctrl["yolo_enabled"]:
+            self.detector = "off"
+            return out
+
+        if remote is not None:
+            # Posisi GPS SAAT frame diambil ikut dikirim sebagai konteks,
+            # supaya waypoint deteksi tidak bergeser oleh latensi jaringan.
+            remote.submit(out, order=() if pre_local else order,
+                          hop_depth=ctrl["hop_depth"], context=state.get_gps())
+            if remote.is_healthy():
+                self.detector = "server"
+                res = remote.latest()
+                return draw_boxes(out, res) if res is not None else out
+            if self.fallback != "local" or self._model is None:
+                self.detector = "none"
+                return out
+            self.detector = "fallback"
+            if not pre_local and order:
+                # Server yang biasanya mengerjakan preprocessing sedang
+                # putus: kerjakan di sini supaya model lokal melihat input
+                # yang sama.
+                out, _ = apply_enhancements(out, order, ctrl["hop_depth"],
+                                            self._hop_coeffs)
+        else:
+            self.detector = "local"
+
+        if self._model is not None:
             try:
                 out = np.ascontiguousarray(out)
                 t0 = time.perf_counter()
@@ -378,19 +438,6 @@ class CaptureWorker(threading.Thread):
                 logger.warning(f"YOLO error: {e}")
 
         return out
-
-    def _apply_enhancement(self, method: str, frame: np.ndarray,
-                           ctrl: dict) -> np.ndarray:
-        if method == "hop":
-            rx, gx, bx = self._hop_coeffs
-            return eu.apply_hop_enhancement(frame, ctrl["hop_depth"], rx, gx, bx)
-        if method == "clahe":
-            return eu.apply_clahe(frame)
-        if method == "dehaze":
-            return eu.dehaze_dcp(frame)
-        if method == "wb":
-            return eu.apply_white_balance(frame)
-        return frame
 
     def _tick_stats(self, enhance_s: float, encode_s: float):
         """Hitung fps proses dan rata-rata bergerak waktu tiap tahap."""
@@ -417,14 +464,6 @@ class CaptureWorker(threading.Thread):
 
         Kalau semua kondisi terpenuhi, tambah waypoint & broadcast.
         """
-        if not state.mark_on_detect_enabled:
-            return
-
-        gps = state.get_gps()
-        if not gps_fix_is_fresh(gps):
-            # GPS stale/disconnected — jangan tandai deteksi pakai koordinat lama
-            return
-
         boxes = result.boxes
         if boxes is None or len(boxes) == 0:
             return
@@ -434,31 +473,47 @@ class CaptureWorker(threading.Thread):
             max_conf = float(boxes.conf.max().item())
         except Exception:
             max_conf = 1.0   # fallback: kalau attribute conf nggak ada, terima
+        self._tag_detection(max_conf, state.get_gps())
+
+    def _on_remote_result(self, res, gps):
+        """Hasil dari server (thread RemoteDetector). `gps` = posisi saat
+        frame itu diambil, bukan saat jawabannya tiba."""
+        if not res.boxes or not state.get_control()["yolo_enabled"]:
+            return
+        self._tag_detection(res.max_conf(), gps)
+
+    def _tag_detection(self, max_conf: float, gps):
+        if not state.mark_on_detect_enabled:
+            return
+        if not gps or not gps_fix_is_fresh(gps):
+            # GPS stale/disconnected — jangan tandai deteksi pakai koordinat lama
+            return
         if max_conf < DETECT_MIN_CONFIDENCE:
             return
 
-        # Cooldown
-        now = time.time()
-        if now - self._last_detect_wp_time < DETECT_WP_COOLDOWN_S:
-            return
-
-        # Spatial dedup
-        if self._last_detect_wp_pos is not None:
-            from .state import _haversine
-            dist = _haversine(
-                self._last_detect_wp_pos[0], self._last_detect_wp_pos[1],
-                gps["lat"], gps["lon"],
-            )
-            if dist < DETECT_WP_MIN_DIST_M:
+        with self._wp_lock:
+            # Cooldown
+            now = time.time()
+            if now - self._last_detect_wp_time < DETECT_WP_COOLDOWN_S:
                 return
 
-        # Semua kondisi lolos — tambah waypoint
-        wp = state.add_waypoint(
-            gps["lat"], gps["lon"],
-            label=None, is_detect=True,
-        )
-        self._last_detect_wp_time = now
-        self._last_detect_wp_pos  = (gps["lat"], gps["lon"])
+            # Spatial dedup
+            if self._last_detect_wp_pos is not None:
+                from .state import _haversine
+                dist = _haversine(
+                    self._last_detect_wp_pos[0], self._last_detect_wp_pos[1],
+                    gps["lat"], gps["lon"],
+                )
+                if dist < DETECT_WP_MIN_DIST_M:
+                    return
+
+            # Semua kondisi lolos — tambah waypoint
+            wp = state.add_waypoint(
+                gps["lat"], gps["lon"],
+                label=None, is_detect=True,
+            )
+            self._last_detect_wp_time = now
+            self._last_detect_wp_pos  = (gps["lat"], gps["lon"])
         broadcast("waypoint_added", wp.to_dict())
 
     def _encode_jpeg(self, frame: np.ndarray) -> bytes | None:

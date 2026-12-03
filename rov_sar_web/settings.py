@@ -84,6 +84,19 @@ ROV_CONF_PATH = str(appconf.conf_path())
 ROV_RTSP_URL = _C[("video", "sumber")]   # default aman: webcam "0"
 
 ROV_MODEL_PATH = _C[("model", "path")]
+ROV_DEVICE = _C[("model", "device")]
+
+# Deteksi jarak jauh (mode edge / server)
+ROV_SERVER_HOST = _C[("server", "host")]
+ROV_SERVER_PORT = _C[("server", "port")]
+ROV_SERVER_KEY = _C[("server", "kunci")]
+ROV_SERVER_FALLBACK = _C[("server", "kalau_putus")]
+ROV_SERVER_TIMEOUT_S = _C[("server", "batas_putus_detik")]
+ROV_EDGE_PREPROCESS_AT = _C[("edge", "preprocessing_di")]
+ROV_EDGE_SEND_FPS = _C[("edge", "kirim_fps")]
+ROV_EDGE_SEND_WIDTH = _C[("edge", "kirim_lebar")]
+ROV_EDGE_JPEG_QUALITY = _C[("edge", "kualitas_jpeg")]
+ROV_EDGE_PARALLEL = _C[("edge", "paralel")]
 
 ROV_GPS_PORT = _C[("gps", "port")]
 ROV_GPS_BAUD = _C[("gps", "baud")]

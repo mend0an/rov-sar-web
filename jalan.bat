@@ -56,19 +56,38 @@ if errorlevel 1 (
 for /f "usebackq delims=" %%L in ("%TEMP%\rov_sar_conf.txt") do set "%%L"
 del "%TEMP%\rov_sar_conf.txt" >nul 2>&1
 
-if /i not "%MODE%"=="local" (
-    echo.
-    echo  [!] mode = %MODE% di rov_sar.conf belum tersedia di versi ini.
-    echo      Aplikasi tetap berjalan sebagai local.
-    echo.
-    pause
-)
+set "MENUNYA=MENU"
+if /i "%MODE%"=="server" set "MENUNYA=SERVERMENU"
+goto %MENUNYA%
+
+REM --- Menu untuk mode = server ---------------------------------------------
+:SERVERMENU
+cls
+echo ===========================================================================
+echo   ROV SAR Detection - SERVER DETEKSI  (mode = server)
+echo ===========================================================================
+echo.
+echo   [1]  Jalankan server deteksi
+echo   [5]  Cek environment           (GPU, model, paket, isi conf)
+echo   [8]  Buka firewall port %PORT%    (perlu klik kanan Run as Administrator)
+echo.
+echo   [0]  Keluar
+echo.
+set PILIH=
+set /p PILIH="  Pilih menu: "
+if "%PILIH%"=="1" goto SERVER
+if "%PILIH%"=="5" goto CEK
+if "%PILIH%"=="8" goto FIREWALL
+if "%PILIH%"=="0" exit /b 0
+goto SERVERMENU
 
 :MENU
 cls
 echo ===========================================================================
 echo   ROV SAR Detection - Web Edition
 echo ===========================================================================
+if /i "%MODE%"=="edge" echo   Mode EDGE: deteksi dilempar ke server %SERVER_HOST%:%SERVER_PORT%
+if /i "%MODE%"=="edge" echo.
 echo.
 echo   [1]  Uji tanpa hardware        (mode FAKE - cek Django sehat)
 echo   [2]  Trial deteksi dari VIDEO  (%VIDEO_UJI%)
@@ -101,7 +120,7 @@ if "%PILIH%"=="6" goto LISTCAM
 if "%PILIH%"=="7" goto UJIROV
 if "%PILIH%"=="8" goto FIREWALL
 if "%PILIH%"=="0" exit /b 0
-goto MENU
+goto %MENUNYA%
 
 
 REM --- Aktifkan conda --------------------------------------------------------
@@ -167,7 +186,7 @@ REM --- [1] Mode FAKE ---------------------------------------------------------
 :FAKE
 cls
 call :AKTIFKAN
-if "%OK%"=="0" goto MENU
+if "%OK%"=="0" goto %MENUNYA%
 call :BERSIH
 echo.
 echo  Mode uji tanpa hardware. Yang harus terlihat di browser:
@@ -181,14 +200,14 @@ set ROV_FAKE_WORKERS=1
 python manage.py runserver 0.0.0.0:%PORT% --noreload
 echo.
 pause
-goto MENU
+goto %MENUNYA%
 
 
 REM --- [2] Trial dari file video ---------------------------------------------
 :VIDEO
 cls
 call :AKTIFKAN
-if "%OK%"=="0" goto MENU
+if "%OK%"=="0" goto %MENUNYA%
 call :BERSIH
 if not exist "%VIDEO_UJI%" (
     echo.
@@ -198,7 +217,7 @@ if not exist "%VIDEO_UJI%" (
     echo      Betulkan [video] video_uji di rov_sar.conf.
     echo.
     pause
-    goto MENU
+    goto %MENUNYA%
 )
 call :CEKMODEL
 echo.
@@ -218,14 +237,14 @@ set "ROV_PROCESS_FPS=%FPS_CAP%"
 python manage.py runserver 0.0.0.0:%PORT% --noreload
 echo.
 pause
-goto MENU
+goto %MENUNYA%
 
 
 REM --- [3] Trial dari kamera / OBS -------------------------------------------
 :KAMERA
 cls
 call :AKTIFKAN
-if "%OK%"=="0" goto MENU
+if "%OK%"=="0" goto %MENUNYA%
 call :BERSIH
 call :CEKMODEL
 echo.
@@ -242,14 +261,14 @@ set "ROV_PROCESS_FPS=%FPS_CAP%"
 python manage.py runserver 0.0.0.0:%PORT% --noreload
 echo.
 pause
-goto MENU
+goto %MENUNYA%
 
 
 REM --- [4] Operasi penuh dengan ROV ------------------------------------------
 :ROV
 cls
 call :AKTIFKAN
-if "%OK%"=="0" goto MENU
+if "%OK%"=="0" goto %MENUNYA%
 call :BERSIH
 call :CEKMODEL
 echo.
@@ -276,14 +295,14 @@ set "ROV_PROCESS_FPS=%FPS_CAP%"
 python manage.py runserver 0.0.0.0:%PORT% --noreload
 echo.
 pause
-goto MENU
+goto %MENUNYA%
 
 
 REM --- [5] Cek environment ---------------------------------------------------
 :CEK
 cls
 call :AKTIFKAN
-if "%OK%"=="0" goto MENU
+if "%OK%"=="0" goto %MENUNYA%
 echo.
 echo  === Paket ===
 python -c "import django, channels, daphne, cv2, torch; print(' Django    :', django.get_version()); print(' OpenCV    :', cv2.__version__); print(' PyTorch   :', torch.__version__)"
@@ -309,14 +328,14 @@ echo  === rov_sar.conf (nilai yang terpakai) ===
 python -m rov_sar_web.appconf show
 echo.
 pause
-goto MENU
+goto %MENUNYA%
 
 
 REM --- [6] Daftar kamera -----------------------------------------------------
 :LISTCAM
 cls
 call :AKTIFKAN
-if "%OK%"=="0" goto MENU
+if "%OK%"=="0" goto %MENUNYA%
 echo.
 echo  Mendeteksi sumber video yang tersedia...
 echo  Angka di kolom kanan adalah index untuk [video] kamera_index di rov_sar.conf.
@@ -324,14 +343,14 @@ echo.
 python -c "from detection import rov_camera; [print(' ', l, '->', s) for l, s in rov_camera.list_sources()]"
 echo.
 pause
-goto MENU
+goto %MENUNYA%
 
 
 REM --- [7] Uji koneksi ROV ---------------------------------------------------
 :UJIROV
 cls
 call :AKTIFKAN
-if "%OK%"=="0" goto MENU
+if "%OK%"=="0" goto %MENUNYA%
 echo.
 echo  Uji ini menjalankan modul secara mandiri, TANPA Django.
 echo  Gunanya memisahkan "hardware bermasalah" dari "aplikasi bermasalah".
@@ -355,7 +374,42 @@ if /i "%SUB%"=="b" (
 )
 echo.
 pause
-goto MENU
+goto %MENUNYA%
+
+
+REM --- Server deteksi (mode = server di rov_sar.conf) -------------------------
+:SERVER
+cls
+call :BERSIH
+echo ===========================================================================
+echo   ROV SAR Detection - SERVER DETEKSI
+echo ===========================================================================
+echo.
+echo   Mesin ini hanya menerima frame dari laptop (mode = edge) lalu
+echo   menjalankan preprocessing + YOLO. Kamera, GPS, dan ROV tidak dipakai.
+echo.
+echo   Model : %MODEL_PATH%
+echo   GPU   : %DEVICE%
+echo   Port  : %PORT%
+echo.
+echo   Di rov_sar.conf laptop, isi [server] host dengan alamat mesin ini
+echo   (IP Tailscale), port = %PORT%, dan kunci yang sama.
+echo.
+echo   Cek dari laptop: http://ALAMAT-SERVER:%PORT%/api/infer/status
+echo   Firewall Windows: menu [8] sekali (Run as administrator).
+echo   Tekan CTRL+C untuk berhenti.
+echo ---------------------------------------------------------------------------
+if not exist "%MODEL_PATH%" (
+    echo.
+    echo  [X] Model tidak ketemu. Betulkan [model] path di rov_sar.conf.
+    echo.
+    pause
+    goto SERVERMENU
+)
+python manage.py runserver 0.0.0.0:%PORT% --noreload
+echo.
+pause
+goto SERVERMENU
 
 
 REM --- [8] Firewall ----------------------------------------------------------
@@ -370,7 +424,7 @@ if errorlevel 1 (
     echo      pilih "Run as administrator", lalu ulangi menu [8].
     echo.
     pause
-    goto MENU
+    goto %MENUNYA%
 )
 echo  Membuka port %PORT% supaya bisa diakses dari HP...
 netsh advfirewall firewall delete rule name="ROV SAR Web %PORT%" >nul 2>&1
@@ -382,4 +436,4 @@ echo.
 echo  Buka dari HP: http://IP-DI-ATAS:%PORT%
 echo.
 pause
-goto MENU
+goto %MENUNYA%

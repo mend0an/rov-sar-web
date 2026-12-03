@@ -30,4 +30,8 @@ urlpatterns = [
     
     path("api/gps/ports",        views.api_gps_ports),
     path("api/gps/port",         views.api_set_gps_port),
+
+    # Server deteksi (hanya aktif kalau mode = server)
+    path("api/infer",            views.api_infer),
+    path("api/infer/status",     views.api_infer_status),
 ]

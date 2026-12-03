@@ -19,6 +19,8 @@ RTSP dan socket telemetri dari perangkat keras yang nyata.
 - **v11**: urutan preprocessing mengikuti urutan sakelar dinyalakan, nomor
   urutan tampil di sakelar, slider kedalaman HOP terkunci saat HOP mati atau
   ikut ROV. Pengaturan pindah ke `rov_sar.conf` (lihat "2. Konfigurasi").
+  Mode uji coba edge/server: deteksi bisa dilempar ke PC server (opsional,
+  default tetap local).
   Lihat `UPDATE_v11.md`.
 - **v10**: tampilan konsol lapangan ROSAKU, mode terang/gelap. Lihat
   `UPDATE_v10.md`.
@@ -109,8 +111,9 @@ Notepad; setiap kunci diberi komentar di file itu.
 
 | Bagian | Isi |
 |---|---|
-| `[umum]` | `mode`: sekarang baru `local`. `edge`/`server` (deteksi di PC server) menyusul |
-| `[model]` | `path` file YOLO. Tidak ikut Git, dikirim manual |
+| `[umum]` | `mode`: `local` (default), `edge`, atau `server`. Lihat "Mode edge / server" |
+| `[model]` | `path` file YOLO (tidak ikut Git, dikirim manual), `device` (auto/cuda:0/cuda:1/cpu) |
+| `[server]`, `[edge]` | Hanya untuk mode edge/server: alamat, kunci, fallback, laju kirim |
 | `[preprocessing]` | `urutan_awal` sakelar saat start (mis. `hop` atau `dehaze, hop`), `hop_depth` |
 | `[video]` | `sumber` (kalau tanpa jalan.bat), `video_uji`, `kamera_index`, `fps_cap` |
 | `[rov]` | `rtsp`, `ip`, `port`, `telemetri`, `token` |
@@ -177,6 +180,56 @@ http://192.168.8.100:8000/
 
 ---
 
+## Mode edge / server (uji coba: deteksi di PC server)
+
+**Opsional.** Default `mode = local`: semua diproses di laptop seperti biasa,
+tanpa koneksi ke mana pun. Bagian ini hanya berlaku kalau `mode` diganti.
+
+```
+ROV ──WiFi ROV──► Laptop (mode = edge) ──Tailscale/VPN/LAN──► PC server (mode = server)
+                  • video, kontrol ROV, STOP, GPS            • preprocessing (opsional)
+                  • dashboard (tidak berubah)                 • YOLO di GPU
+                  • menggambar kotak dari server              • mengirim balik kotak
+```
+
+- Laptop mengirim frame JPEG (dikecilkan ke `kirim_lebar`, `kirim_fps` per
+  detik) lewat `POST /api/infer`; server membalas daftar kotak. Beberapa
+  request berjalan paralel (`paralel`) supaya latensi jaringan tidak
+  menahan laju.
+- **Video dan kontrol ROV tidak pernah bergantung pada server.** Kalau server
+  tidak menjawab selama `batas_putus_detik`, deteksi pindah ke model laptop
+  (`kalau_putus = local`) atau berhenti (`none`), lalu kembali ke server
+  sendiri begitu server menjawab lagi.
+- `preprocessing_di = edge`: HOP/CLAHE/Dehaze/WB di laptop, video di
+  dashboard tetap terlihat hasilnya. `= server`: dikerjakan server, video
+  tampil mentah.
+- Waypoint deteksi memakai posisi GPS **saat frame diambil**, bukan saat
+  jawaban server tiba.
+- Baris performa di panel Kamera menyebut siapa yang mendeteksi:
+  `cuda:0 (…) @server`, `… (lokal, server putus)`, atau
+  `tanpa deteksi (server putus)`.
+
+**Menyiapkan:**
+
+| | Laptop | PC server |
+|---|---|---|
+| `[umum] mode` | `edge` | `server` |
+| `[server] host` | IP Tailscale PC server | (tidak dipakai) |
+| `[server] port` | = `[web] port` PC server | (tidak dipakai) |
+| `[server] kunci` | sama dengan server | isi string acak |
+| `[model] path` | perlu kalau `kalau_putus = local` | wajib |
+| `[model] device` | `auto` | `cuda:0` atau `cuda:1` |
+
+Di PC server jalankan `jalan.bat` (menunya khusus server: jalankan, cek
+environment, buka firewall). Cek dari laptop:
+`http://ALAMAT-SERVER:8001/api/infer/status` dengan header `X-ROV-Key`.
+RTX 50xx (Blackwell) butuh PyTorch build CUDA 12.8 (`cu128`) atau lebih baru.
+
+Uji di satu mesin: `python tests/test_v11_remote.py` (server tiruan
+sungguhan di proses terpisah, tanpa GPU).
+
+---
+
 ## Testing
 
 Test scripts ada di `tests/`. Bisa dijalankan tanpa hardware ROV:
@@ -198,6 +251,7 @@ python3 tests/test_source_switch.py   # ganti sumber runtime, pacing, stats
 python3 tests/test_v11_enhance_order.py  # urutan preprocessing (v11)
 python3 tests/test_appconf.py         # pembaca rov_sar.conf
 python3 tests/test_batch_env.py       # jalan.bat + rov_sar.conf
+python3 tests/test_v11_remote.py      # mode edge ↔ server, fallback, pulih
 ```
 
 `ROV_FAKE_WORKERS=1` menjalankan fake frame + GPS injector untuk test tanpa
@@ -235,6 +289,7 @@ rov_sar_web/
 │   ├── rov_camera.py         ← RTSPReader (PyAV) — port dari project desktop
 │   ├── rov_telemetry.py      ← klien TCP 6666 — port dari project desktop
 │   ├── rov_worker.py         ← jembatan telemetri → state → WebSocket
+│   ├── inference.py          ← preprocessing bersama, server & klien deteksi
 │   └── enhancement_utils.py  ← copy dari project lama (tidak diubah)
 ├── templates/detection/
 │   └── dashboard.html        ← UI konsol (v10, sakelar v11)
